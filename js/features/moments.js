@@ -697,15 +697,29 @@ function renderMomentImagePreview() {
 
 function toggleMomentComposer(force) {
     const composer = document.getElementById('moments-composer');
-    const btn = document.getElementById('moments-compose-toggle');
     if (!composer) return;
     const open = typeof force === 'boolean' ? force : !composer.classList.contains('open');
     composer.classList.toggle('open', open);
-    if (btn) btn.classList.toggle('open', open);
     if (open) {
         const t = document.getElementById('moment-text-input');
         if (t) setTimeout(() => t.focus(), 120);
     }
+}
+
+/* v14：朋友圈改为全屏独立页面（像聊天页一样按手机尺寸铺满），不再使用居中弹窗 */
+function showMomentsPage() {
+    const page = document.getElementById('moments-modal');
+    if (!page) return;
+    page.style.display = 'flex';
+    page.classList.add('is-open');
+    const sc = page.querySelector('.mp-scroll');
+    if (sc) sc.scrollTop = 0;
+}
+function hideMomentsPage() {
+    const page = document.getElementById('moments-modal');
+    if (!page) return;
+    page.classList.remove('is-open');
+    page.style.display = 'none';
 }
 
 async function openMomentsPanel() {
@@ -719,13 +733,13 @@ async function openMomentsPanel() {
     renderMomentImagePreview();
     momentsPanelOpen = true;
     hideModal(document.getElementById('advanced-modal'));
-    showModal(document.getElementById('moments-modal'));
+    showMomentsPage();
     maybePartnerPost();
 }
 
 function closeMomentsPanel() {
     momentsPanelOpen = false;
-    hideModal(document.getElementById('moments-modal'));
+    hideMomentsPage();
 }
 
 /* ---------------- 事件绑定 ---------------- */
@@ -737,7 +751,7 @@ function initMomentsModule() {
         topBtn.addEventListener('click', () => { openMomentsPanel(); });
     }
 
-    // QQ 动态风格发布条框：点条框展开编辑器，点相机直接展开并打开图片选择
+    // QQ 动态风格发布条框：点条框或中间胶囊即可展开编辑器
     const publisher = document.getElementById('moments-publisher');
     if (publisher && !publisher.dataset.momentsBound) {
         publisher.dataset.momentsBound = '1';
@@ -747,18 +761,6 @@ function initMomentsModule() {
     if (pbOpen && !pbOpen.dataset.momentsBound) {
         pbOpen.dataset.momentsBound = '1';
         pbOpen.addEventListener('click', (e) => { e.stopPropagation(); toggleMomentComposer(true); });
-    }
-    const pbCamera = document.getElementById('mp-pb-camera');
-    if (pbCamera && !pbCamera.dataset.momentsBound) {
-        pbCamera.dataset.momentsBound = '1';
-        pbCamera.addEventListener('click', (e) => {
-            e.stopPropagation();
-            toggleMomentComposer(true);
-            setTimeout(() => {
-                const fi = document.getElementById('moment-image-input');
-                if (fi) fi.click();
-            }, 180);
-        });
     }
 
     const entry = document.getElementById('moments-function');
@@ -804,12 +806,7 @@ function initMomentsModule() {
         bgViewer.addEventListener('click', closeMomentsBgViewer);
     }
 
-    const composeToggle = document.getElementById('moments-compose-toggle');
-    if (composeToggle && !composeToggle.dataset.momentsBound) {
-        composeToggle.dataset.momentsBound = '1';
-        composeToggle.addEventListener('click', () => toggleMomentComposer());
-    }
-
+    // v14：右上角相机发布图标已移除，发布入口统一为页面内的发布条
     const pickBtn = document.getElementById('moment-pick-image');
     const fileInput = document.getElementById('moment-image-input');
     if (pickBtn && fileInput && !pickBtn.dataset.momentsBound) {

@@ -13881,3 +13881,301 @@
             .mpop-banner { gap: 9px; padding: 9px 10px; }
             .mpop-av { width: 38px; height: 38px; }
         }
+
+        /* ================================================================
+           v14 样式：主页 50/50 + 第四行三等分 / 状态上下对齐 /
+                    朋友圈全屏新页面 / 聊天顶栏彻底固定 / 经期日历点选
+           放在文件末尾，统一用 !important 覆盖历史层叠规则与各 media
+           ================================================================ */
+
+        /* ---------- 1. 主页第二行 50/50、第四行三等分 ---------- */
+        #home-page .home-row2 {
+            grid-template-columns: 1fr 1fr !important;
+            align-items: stretch !important;
+        }
+        #home-page .home-row4 {
+            grid-template-columns: repeat(3, 1fr) !important;
+            align-items: stretch !important;
+        }
+        #home-page .home-row4 .home-tile { min-width: 0 !important; }
+        #home-page .home-row4 .home-tile span {
+            font-size: 11px !important;
+            letter-spacing: 0 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            max-width: 100% !important;
+        }
+
+        /* ---------- 2. 「我的状态」与「梦角的状态」上下对齐 ----------
+           两个 .hc-mood-row 改为 display:contents，共用同一个 grid，
+           使四行文字共享同一条列起点；人物胶囊固定 40px 宽度 */
+        #home-page .hc-moods {
+            display: grid !important;
+            grid-template-columns: 40px minmax(0, 1fr) !important;
+            grid-template-rows: auto auto auto auto !important;
+            column-gap: 6px !important;
+            row-gap: 3px !important;
+            align-items: center !important;
+        }
+        #home-page .hc-mood-row { display: contents !important; }
+        #home-page .hc-who {
+            grid-column: 1 !important;
+            width: 40px !important;
+            min-width: 40px !important;
+            max-width: 40px !important;
+            box-sizing: border-box !important;
+            justify-self: center !important;
+            text-align: center !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+        }
+        #home-page .hc-mood-row:nth-child(1) .hc-who { grid-row: 1 / 3 !important; }
+        #home-page .hc-mood-row:nth-child(2) .hc-who { grid-row: 3 / 5 !important; }
+        #home-page .hc-item { grid-column: 2 !important; font-size: 10.5px !important; }
+        @media (max-width: 360px) {
+            #home-page .hc-moods { grid-template-columns: 36px minmax(0, 1fr) !important; }
+            #home-page .hc-who { width: 36px !important; min-width: 36px !important; max-width: 36px !important; }
+            #home-page .hc-item { font-size: 9.5px !important; }
+        }
+
+        /* ---------- 3. 摸鱼小记移入第四行（与两侧 tile 外观一致） ---------- */
+        #home-page .home-tile-slack {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            gap: 4px !important;
+            padding: 11px 9px !important;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        #home-page .home-tile-slack .hsc-label {
+            font-size: 10px !important;
+            font-weight: 700 !important;
+            color: var(--home-icon, #a586d6) !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            white-space: nowrap !important;
+        }
+        #home-page .home-tile-slack .hsc-label i {
+            font-size: 12px !important;
+            color: var(--home-icon, #a586d6) !important;
+        }
+        #home-page .home-tile-slack .hsl-current {
+            font-size: 9.5px !important;
+            line-height: 1.35 !important;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-all;
+            margin-top: 0 !important;
+        }
+        #home-page .home-tile-slack .hsl-list { margin-top: auto !important; gap: 2px !important; }
+        #home-page .home-tile-slack .hsl-item { font-size: 9px !important; gap: 3px !important; }
+        #home-page .home-tile-slack .hsl-empty { font-size: 9px !important; line-height: 1.35 !important; }
+        #home-page .home-tile-slack span { font-size: inherit !important; letter-spacing: 0 !important; }
+        #home-page .home-tile-slack .hsl-t {
+            color: var(--home-icon, #a586d6) !important;
+            font-size: 9px !important;
+            font-weight: 600 !important;
+        }
+        #home-page .home-tile-slack .hsl-x { color: #7c8296 !important; font-size: 9px !important; font-weight: 400 !important; }
+
+        /* ---------- 4. 拍立得相片放大（占第二行 50%） ----------
+           适当收小旋转角度，保证三张相片旋转后的外接框完整落在第二行内 */
+        #home-page .home-frames { min-height: 160px !important; }
+        #home-page .home-frame {
+            width: 62% !important;
+            max-width: 122px !important;
+            min-width: 74px !important;
+        }
+        #home-page .home-frame[data-frame="0"] { left: 0% !important;  top: 6px !important; transform: rotate(-6deg) !important; }
+        #home-page .home-frame[data-frame="1"] { left: 14% !important; top: 0px !important; transform: rotate(1deg) !important; }
+        #home-page .home-frame[data-frame="2"] { left: 28% !important; top: 8px !important; transform: rotate(7deg) !important; }
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="0"],
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="1"],
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="2"] {
+            left: 15% !important;
+            top: 7px !important;
+            transform: rotate(0deg) scale(0.84) !important;
+        }
+        @media (max-width: 360px) {
+            #home-page .home-frame { width: 60% !important; min-width: 68px !important; }
+        }
+
+        /* ---------- 5. 朋友圈：全屏铺满的新页面 ---------- */
+        #moments-modal.moments-page {
+            display: none;
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: var(--primary-bg) !important;
+            z-index: 850 !important;
+            overflow: hidden !important;
+        }
+        #moments-modal.moments-page.is-open {
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        #moments-modal .moments-page-content {
+            width: 100% !important;
+            max-width: none !important;
+            height: 100% !important;
+            max-height: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+            opacity: 1 !important;
+            transform: none !important;
+            animation: none !important;
+            background: var(--primary-bg) !important;
+        }
+        #moments-modal .mp-navbar {
+            flex-shrink: 0 !important;
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 6 !important;
+            justify-content: flex-start !important;
+            padding: calc(9px + env(safe-area-inset-top, 0px)) 14px 9px !important;
+            background: var(--secondary-bg) !important;
+            border-bottom: 1px solid var(--border-color) !important;
+        }
+        /* 返回键适当缩小 */
+        #moments-modal .mp-back-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            padding: 4px 10px !important;
+            font-size: 11px !important;
+            font-weight: 500 !important;
+            line-height: 1.4 !important;
+            border-radius: 999px !important;
+            border: 1px solid var(--border-color) !important;
+            background: var(--primary-bg) !important;
+            color: var(--text-primary) !important;
+            cursor: pointer;
+            font-family: var(--font-family);
+        }
+        #moments-modal .mp-back-btn i { font-size: 10px !important; }
+        #moments-modal .mp-scroll {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+            overscroll-behavior-y: contain !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        #moments-modal .moments-feed {
+            max-height: none !important;
+            overflow: visible !important;
+            padding: 2px 12px 12px !important;
+        }
+        #moments-modal .mp-publish-bar { margin: 12px 12px 10px !important; }
+        #moments-modal .moments-composer { margin: 0 12px 10px !important; }
+        #moments-modal .mp-couple-header { padding: 16px 14px 14px !important; }
+
+        /* ---------- 6. 聊天页：去掉链接状态、顶栏彻底固定 ---------- */
+        html, body { overscroll-behavior: none !important; }
+        body {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .chat-container { overscroll-behavior-y: contain !important; }
+        body:not(.immersive-mode) .header {
+            position: sticky !important;
+            top: 0 !important;
+            transform: none !important;
+            flex-shrink: 0 !important;
+            z-index: 30 !important;
+        }
+        /* 兜底：聊天顶栏内若仍有链接状态条，一律隐藏（主页那条不受影响） */
+        .header > .link-status-bar { display: none !important; }
+
+        /* ---------- 7. 经期日历：西柚式点选 ---------- */
+        .pcal-cell[data-date] {
+            cursor: pointer !important;
+            user-select: none !important;
+            transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease !important;
+        }
+        .pcal-cell[data-date]:hover {
+            transform: scale(1.08);
+            box-shadow: 0 2px 8px rgba(224, 90, 154, 0.28);
+            z-index: 2;
+        }
+        .pcal-cell[data-date]:active { transform: scale(0.94); }
+        .pcal-cell.pcal-range-first { border-top-left-radius: 12px !important; border-bottom-left-radius: 12px !important; }
+        .pcal-cell.pcal-range-last  { border-top-right-radius: 12px !important; border-bottom-right-radius: 12px !important; }
+        .pcal-cell.pcal-sel-start,
+        .pcal-cell.pcal-sel {
+            background: #e05a9a !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            border: 2px solid #c2547c !important;
+            box-shadow: 0 3px 10px rgba(224, 90, 154, 0.4) !important;
+            z-index: 3;
+        }
+        .pcal-cell.pcal-sel-start em,
+        .pcal-cell.pcal-sel em { font-style: normal; }
+        .pcal-selection {
+            margin: 9px 0 4px;
+            padding: 9px 10px;
+            border: 1px dashed rgba(224, 122, 154, 0.55);
+            border-radius: 12px;
+            background: rgba(224, 122, 154, 0.07);
+        }
+        .pcal-sel-text {
+            display: block;
+            font-size: 10.5px;
+            line-height: 1.5;
+            color: #a4527a;
+        }
+        .pcal-sel-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+        .pcal-sel-actions:empty { display: none; }
+        .pcal-sel-btn {
+            border: 1px solid rgba(224, 122, 154, 0.55);
+            background: #ffffff;
+            color: #c2547c;
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 10px;
+            font-family: var(--font-family);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .pcal-sel-btn.primary { background: #e05a9a; border-color: #e05a9a; color: #ffffff; font-weight: 600; }
+        .pcal-sel-btn.danger  { color: #b0413f; border-color: rgba(176, 65, 63, 0.45); }
+        .pcal-sel-btn:active { transform: scale(0.94); }
+        .pcal-today-btn { font-size: 10px !important; font-weight: 700; }
+        .pcal-nav { gap: 6px; }
+        .pcal-dot-selected { background: #e05a9a; border-radius: 50%; }
+        .pi-open {
+            flex: 0 0 auto;
+            border: 1px solid var(--border-color);
+            background: var(--secondary-bg);
+            color: var(--home-icon, #a586d6);
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 10px;
+            font-family: var(--font-family);
+            cursor: pointer;
+        }
+        .pi-open:active { transform: scale(0.94); }
+

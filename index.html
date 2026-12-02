@@ -215,9 +215,9 @@
                 </div>
             </div>
 
-            <!-- 第二行：时间/双方状态心情 | 摸鱼小记 | 自定义相框 -->
+            <!-- 第二行：左框（时间 / 双方状态心情） | 右框（3 张拍立得），各占 50% -->
             <div class="home-row home-row2">
-                <!-- 框一：日期、时间、问候 + 我/梦角的状态与心情 -->
+                <!-- 框一：日期、时间、问候 + 我/梦角的状态与心情（上下对齐） -->
                 <div class="home-card home-clock-card" id="home-clock-card" title="点击查看心晴手账">
                     <div class="hc-head">
                         <div class="home-clock-date" id="home-clock-date">—</div>
@@ -238,13 +238,7 @@
                         </div>
                     </div>
                 </div>
-                <!-- 框二：摸鱼小记 -->
-                <div class="home-card home-slack-card" id="home-slack-card" title="查看摸鱼小记">
-                    <div class="hsc-label"><i class="fas fa-mug-hot"></i> 摸鱼小记</div>
-                    <div class="hsl-current" id="home-slack-current">此刻，Ta 正好好待着</div>
-                    <div class="hsl-list" id="home-slack-log"></div>
-                </div>
-                <!-- 框三：自定义相框（3 张） -->
+                <!-- 框二：3 张拍立得相片（占 50%，尺寸放大，无白色外框） -->
                 <div class="home-card home-frames-card" id="home-frames-card">
                     <div class="home-frames" id="home-frames">
                         <div class="home-frame" data-frame="0"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
@@ -262,9 +256,14 @@
                 <div class="home-tile" id="home-tile-letter"><i class="fas fa-envelope"></i><span>信件</span></div>
             </div>
 
-            <!-- 第四行：TA 的生活 / TA 的手机 -->
+            <!-- 第四行：TA 的生活 / 摸鱼小记 / TA 的手机（三等分，比例同第三行） -->
             <div class="home-row home-row4" id="home-row4">
                 <div class="home-tile" id="home-tile-life"><i class="fas fa-sun"></i><span>TA 的生活</span></div>
+                <div class="home-tile home-tile-slack" id="home-slack-card" title="查看摸鱼小记">
+                    <div class="hsc-label"><i class="fas fa-mug-hot"></i> 摸鱼小记</div>
+                    <div class="hsl-current" id="home-slack-current">此刻，Ta 正好好待着</div>
+                    <div class="hsl-list" id="home-slack-log"></div>
+                </div>
                 <div class="home-tile" id="home-tile-phone"><i class="fas fa-mobile-screen"></i><span>TA 的手机</span></div>
             </div>
 
@@ -396,10 +395,6 @@
                     <span id="my-status-text">在线</span>
                 </div>
             </div>
-        </div>
-        <div class="link-status-bar" id="link-status-bar">
-            <span class="ls-hearts" id="ls-hearts"></span>
-            <span class="ls-label" id="ls-label"></span>
         </div>
     </div>
 
@@ -2340,13 +2335,10 @@
         </div>
     </div>
 
-    <div class="modal" id="moments-modal">
-        <div class="modal-content moments-page-content">
+    <div class="moments-page" id="moments-modal" style="display:none;">
+        <div class="moments-page-content">
             <div class="mp-navbar">
-                <button class="modal-btn modal-btn-secondary mp-back-btn" id="close-moments"><i class="fas fa-chevron-left"></i> 朋友圈</button>
-                <button class="moments-compose-toggle" id="moments-compose-toggle" title="发布动态">
-                    <i class="fas fa-camera"></i>
-                </button>
+                <button class="mp-back-btn" id="close-moments"><i class="fas fa-chevron-left"></i> 朋友圈</button>
             </div>
             <div class="mp-scroll">
                 <!-- 新版头部：去掉背景图与右下角大头像，梦角与我方头像居中并排 -->
@@ -2374,7 +2366,6 @@
                         <span>分享此刻的心情…</span>
                         <i class="fas fa-pen"></i>
                     </button>
-                    <button class="mp-pb-camera" id="mp-pb-camera" type="button" title="发布图片动态"><i class="fas fa-camera"></i></button>
                 </div>
 
                 <div class="moments-composer" id="moments-composer">
@@ -2414,28 +2405,35 @@
             <div class="pcal-nav">
                 <button class="pcal-nav-btn" id="period-cal-prev"><i class="fas fa-chevron-left"></i></button>
                 <span class="pcal-nav-title" id="period-cal-title">—</span>
+                <button class="pcal-nav-btn pcal-today-btn" id="period-cal-today" title="回到本月">今</button>
                 <button class="pcal-nav-btn" id="period-cal-next"><i class="fas fa-chevron-right"></i></button>
             </div>
             <div class="pcal-weekdays"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
             <div class="pcal-grid" id="period-calendar-grid"></div>
+            <!-- v14：点日历任意日期标记经期开始 / 结束，可跨月，仅限制结束不早于开始 -->
+            <div class="pcal-selection" id="period-cal-selection">
+                <span class="pcal-sel-text" id="period-cal-sel-text">点日历上的任意日期标记经期开始，再点一天标记结束；可左右翻月跨月选择。</span>
+                <div class="pcal-sel-actions" id="period-cal-sel-actions"></div>
+            </div>
             <div class="pcal-legend">
                 <span><i class="pcal-dot pcal-dot-period"></i>经期</span>
                 <span><i class="pcal-dot pcal-dot-start"></i>开始日</span>
                 <span><i class="pcal-dot pcal-dot-predict"></i>推测</span>
                 <span><i class="pcal-dot pcal-dot-today"></i>今天</span>
+                <span><i class="pcal-dot pcal-dot-selected"></i>已选</span>
             </div>
             <div class="period-actions">
                 <button class="modal-btn modal-btn-primary" id="period-mark-start"><i class="fas fa-play"></i> 标注经期开始（今天）</button>
                 <button class="modal-btn modal-btn-secondary" id="period-mark-end"><i class="fas fa-stop"></i> 标注本次结束（今天）</button>
             </div>
-            <!-- v13：自主选日期结束经期（可对进行中或历史记录改期） -->
+            <!-- v14：也可直接按日期设置结束日，不限制月份 -->
             <div class="period-date-row">
-                <div class="period-date-title"><i class="fas fa-calendar-day"></i> 自主选日期结束经期</div>
+                <div class="period-date-title"><i class="fas fa-calendar-day"></i> 快捷：按日期直接设置结束日</div>
                 <div class="period-date-controls">
                     <input type="date" id="period-end-date" aria-label="选择经期结束日期">
                     <button class="modal-btn modal-btn-secondary" id="period-mark-end-date"><i class="fas fa-check"></i> 应用结束日期</button>
                 </div>
-                <div class="period-date-hint" id="period-end-hint">默认对最近一条进行中的记录生效，也可点历史记录「改期」。</div>
+                <div class="period-date-hint" id="period-end-hint">可选任意日期（可跨月、可为未来日期），仅限制结束日期不能早于开始日期；也可点历史记录「改期」。</div>
             </div>
             <div class="period-predict" id="period-predict"></div>
             <div class="ad-history period-history">

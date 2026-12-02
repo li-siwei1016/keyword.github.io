@@ -289,7 +289,8 @@
         }
         if (list) {
             // 若当前正在摸鱼，历史里跳过最新一条（已在上方显示）
-            const shown = activeTxt ? log.slice(1, 4) : log.slice(0, 3);
+            // 第四行三等分后卡片较窄，只保留最近 1 条，避免文字溢出
+            const shown = activeTxt ? log.slice(1, 2) : log.slice(0, 1);
             if (!shown.length) {
                 list.innerHTML = '<div class="hsl-empty">还没有摸鱼记录<br>等 Ta 偶尔偷偷懒～</div>';
             } else {
