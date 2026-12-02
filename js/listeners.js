@@ -3408,6 +3408,7 @@ window.exitCollapseMode = function() {
         /* —— 外观设置：主页主题 —— */
         const accentInput = document.getElementById('home-theme-accent');
         const frameInput = document.getElementById('home-theme-frame');
+        const iconInput = document.getElementById('home-theme-icon');
         const bgUpload = document.getElementById('home-theme-bg-upload');
         const bgClear = document.getElementById('home-theme-bg-clear');
         const bgInput = document.getElementById('home-theme-bg-input');
@@ -3432,6 +3433,11 @@ window.exitCollapseMode = function() {
             if (frameInput && frameInput.value) {
                 settings.homeTheme.frame = frameInput.value;
                 if (page) page.style.setProperty('--home-frame', frameInput.value);
+            }
+            if (iconInput && iconInput.value) {
+                settings.homeTheme.icon = iconInput.value;
+                if (page) page.style.setProperty('--home-icon', iconInput.value);
+                try { document.documentElement.style.setProperty('--home-icon', iconInput.value); } catch (e) {}
             }
             if (bgPreview) bgPreview.style.backgroundImage = settings.homeTheme.bg ? `url(${settings.homeTheme.bg})` : 'none';
             if (typeof throttledSaveData === 'function') throttledSaveData();
@@ -3465,6 +3471,22 @@ window.exitCollapseMode = function() {
                 if (typeof settings !== 'undefined' && settings.homeTheme) settings.homeTheme.frame = def;
                 frameInput.value = def;
                 applyAndSaveHomeTheme();
+            });
+        }
+        if (iconInput && !iconInput.dataset.newBound) {
+            iconInput.dataset.newBound = '1';
+            if (typeof settings !== 'undefined' && settings.homeTheme && settings.homeTheme.icon) iconInput.value = settings.homeTheme.icon;
+            iconInput.addEventListener('input', applyAndSaveHomeTheme);
+            if (!iconInput.value || iconInput.value === '#000000') {
+                iconInput.value = (window.HOME_THEME_DEFAULT && window.HOME_THEME_DEFAULT.icon) || '#a586d6';
+            }
+            const rst = document.getElementById('home-theme-icon-reset');
+            if (rst) rst.addEventListener('click', () => {
+                const def = (window.HOME_THEME_DEFAULT && window.HOME_THEME_DEFAULT.icon) || '#a586d6';
+                if (typeof settings !== 'undefined' && settings.homeTheme) settings.homeTheme.icon = '';
+                iconInput.value = def;
+                applyAndSaveHomeTheme();
+                if (typeof showNotification === 'function') showNotification('图标颜色已恢复淡紫', 'success', 1500);
             });
         }
         if (bgUpload && bgInput && !bgUpload.dataset.newBound) {

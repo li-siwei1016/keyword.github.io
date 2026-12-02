@@ -239,6 +239,8 @@ async function initMoodData() {
     window.moodData = moodData;
     window.moodTrash = moodTrash;
     checkPartnerDailyMood();
+    // 心晴手账异步加载完成后，刷新主页状态心情卡
+    try { if (typeof window.renderHomePhoneCard === 'function') window.renderHomePhoneCard(); } catch (e) {}
 }
 function checkPartnerDailyMood() {
     const today = new Date();
@@ -275,6 +277,7 @@ function checkPartnerDailyMood() {
 function saveMoodData() {
     localforage.setItem(getStorageKey('moodCalendar'), moodData);
     window.moodData = moodData;
+    try { if (typeof window.renderHomePhoneCard === 'function') window.renderHomePhoneCard(); } catch (e) {}
     var moodModal = document.getElementById('mood-modal');
     if (moodModal && !moodModal.classList.contains('hidden') && moodModal.style.display !== 'none') {
         renderMoodCalendar();
@@ -960,6 +963,8 @@ function openMoodSelector(dateStr, editTarget) {
         overlay.classList.add('active');
     });
 }
+// 供主页「我的 / 梦角 心情」点击直达当日编辑
+window.openMoodSelector = openMoodSelector;
 
 window.editPartnerMoodRecord = function() {
     openMoodSelector(selectedDateStr, 'partner');
@@ -990,6 +995,8 @@ document.getElementById('confirm-mood-save').addEventListener('click', () => {
     
     saveMoodData();
     closeMoodOverlay();
+    // 主页第二行「状态心情卡」同步刷新
+    try { if (typeof window.renderHomePhoneCard === 'function') window.renderHomePhoneCard(); } catch (e) {}
     showNotification('记录已保存 ✦', 'success');
     if (typeof playSound === 'function') playSound('mood');
 });

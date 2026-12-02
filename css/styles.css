@@ -633,9 +633,11 @@
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             box-shadow: 0 1px 0 rgba(0,0,0,0.06);
-            z-index: 10;
+            z-index: 20;
             flex-shrink: 0;
-            position: relative;
+            /* 顶部栏固定常驻：不随聊天消息滚动而滑动 */
+            position: sticky;
+            top: 0;
             display: flex;
             flex-direction: column;
             transition: background-color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease, opacity 0.3s ease;
@@ -644,20 +646,20 @@
             opacity: 1;
         }
 
-        /* 长按聊天界面空白处唤出顶栏：默认收起，展开时从顶部滑落弹出 */
+        /* 顶栏常驻显示（不再折叠/长按唤出） */
         .header {
-            max-height: 220px;
-            overflow: hidden;
+            max-height: none;
+            overflow: visible;
             transform: none;
-            transition: max-height 0.38s cubic-bezier(0.4,0,0.2,1), transform 0.38s cubic-bezier(0.22,1.18,0.36,1), opacity 0.3s ease, border-color 0.3s ease, padding 0.3s ease;
+            opacity: 1;
         }
         body.chat-header-collapsed .header {
-            max-height: 0;
-            transform: translateY(-92%);
-            opacity: 0;
-            pointer-events: none;
-            border-bottom-color: transparent;
-            padding-top: 0;
+            max-height: none;
+            transform: none;
+            opacity: 1;
+            pointer-events: auto;
+            border-bottom-color: var(--border-color);
+            padding-top: env(safe-area-inset-top, 0px);
         }
         /* 沉浸模式优先：其原有隐藏方式不变 */
         body.immersive-mode .header {
@@ -11753,7 +11755,9 @@
             position: fixed;
             inset: 0;
             z-index: 800;
-            background-color: #f4f6fb;
+            /* 图标 / 图标文字颜色：默认淡紫，可在「外观设置 → 主页主题」修改 */
+            --home-icon: #a586d6;
+            background-color: #ffffff;
             background-image: var(--home-bg-image, none);
             background-size: cover;
             background-position: center center;
@@ -11769,35 +11773,35 @@
             min-height: 100%;
         }
         #home-page .home-row { display: grid; gap: 12px; }
-        #home-page .home-row1 { grid-template-columns: 1.1fr 1fr; }
-        #home-page .home-row2 { grid-template-columns: 1fr 1.15fr 1.05fr; }
-        #home-page .home-row3, #home-page .home-row4 { grid-template-columns: repeat(3, 1fr); }
+        /* 第一行：单个居中长方形框 */
+        #home-page .home-row1 { grid-template-columns: 1fr; }
+        /* 第二行：时间状态 / 摸鱼小记 / 自定义相框 */
+        #home-page .home-row2 { grid-template-columns: 1.3fr 1fr 1.12fr; align-items: stretch; }
+        /* 第三、四行：图标 */
+        #home-page .home-row3 { grid-template-columns: repeat(3, 1fr); }
+        #home-page .home-row4 { grid-template-columns: repeat(2, 1fr); }
+        /* 第五行：细长条框 */
+        #home-page .home-row5 { grid-template-columns: 1fr; }
         #home-page .home-card {
-            background: var(--home-frame, #ffffff);
-            background: color-mix(in srgb, var(--home-frame, #ffffff) 86%, transparent);
-            -webkit-backdrop-filter: blur(14px) saturate(1.06);
-            backdrop-filter: blur(14px) saturate(1.06);
-            border-radius: 18px;
-            border: 1px solid rgba(255, 255, 255, 0.72);
-            box-shadow: 0 6px 22px rgba(126, 140, 170, 0.10), inset 0 1px 0 rgba(255,255,255,0.9);
+            background: #ffffff;
+            border-radius: 16px;
+            border: 1px solid rgba(165, 134, 214, 0.24);
+            box-shadow: 0 4px 16px rgba(120, 100, 160, 0.08);
             padding: 13px;
             position: relative;
             overflow: hidden;
         }
         #home-page .home-tile {
-            background: var(--home-frame, #ffffff);
-            background: color-mix(in srgb, var(--home-frame, #ffffff) 86%, transparent);
-            -webkit-backdrop-filter: blur(14px) saturate(1.06);
-            backdrop-filter: blur(14px) saturate(1.06);
-            border-radius: 18px;
-            border: 1px solid rgba(255, 255, 255, 0.72);
-            box-shadow: 0 6px 22px rgba(126, 140, 170, 0.10), inset 0 1px 0 rgba(255,255,255,0.9);
+            background: #ffffff;
+            border: 1px solid rgba(165, 134, 214, 0.24);
+            box-shadow: 0 4px 16px rgba(120, 100, 160, 0.08);
+            border-radius: 16px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            padding: 18px 8px;
+            padding: 16px 8px;
             cursor: pointer;
             transition: transform 0.18s ease, box-shadow 0.18s ease;
             user-select: none;
@@ -11806,12 +11810,12 @@
         #home-page .home-tile:active { transform: scale(0.96); }
         #home-page .home-tile i {
             font-size: 22px;
-            color: var(--home-accent, #7f93a6);
+            color: var(--home-icon, #a586d6);
         }
         #home-page .home-tile span {
             font-size: 12.5px;
             font-weight: 600;
-            color: #4a5060;
+            color: var(--home-icon, #a586d6);
             letter-spacing: 1px;
         }
         #home-page .home-tile .moments-unread-dot { z-index: 3; }
@@ -11953,13 +11957,6 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: transparent !important;
-            border: none !important;
-            box-shadow: none !important;
-            -webkit-backdrop-filter: none;
-            backdrop-filter: none;
-            padding: 0 !important;
-            overflow: visible !important;
         }
         #home-page .home-frames {
             position: relative;
@@ -13188,4 +13185,384 @@
             font-size: 11.5px;
             letter-spacing: 2px;
             color: rgba(255, 255, 255, 0.55);
+        }
+
+        /* ==================== 主页 v12 布局（白底 / 淡紫图标 / 五行） ==================== */
+        /* 第一行：居中长方形框 */
+        #home-page .home-pair-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 16px 14px 14px;
+        }
+        #home-page .home-pair-avatars { padding-top: 0; }
+        /* 相遇纪念日：单独一行，居中胶囊 */
+        #home-page .home-anniv-inline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 4px 6px;
+            width: 100%;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(165, 134, 214, 0.09);
+            border: 1px solid rgba(165, 134, 214, 0.20);
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--home-icon, #a586d6);
+            text-align: center;
+            line-height: 1.3;
+            transition: background 0.2s;
+        }
+        #home-page .home-anniv-inline:active { background: rgba(165, 134, 214, 0.2); }
+        #home-page .home-anniv-inline > i { color: #e58aa6; font-size: 11px; }
+        #home-page .home-anniv-inline em { font-style: normal; font-weight: 800; font-size: 15px; padding: 0 2px; }
+        #home-page .home-anniv-inline .hac-sub { flex: 0 0 100%; font-size: 9.5px; opacity: 0.72; }
+        #home-page .home-link-status { margin: 0 auto; }
+
+        /* 第二行 · 框一：时间 + 我与梦角的状态心情 */
+        #home-page .home-clock-card { display: flex; flex-direction: column; gap: 0; cursor: pointer; }
+        #home-page .hc-head { display: flex; flex-direction: column; gap: 2px; }
+        #home-page .hc-divider {
+            height: 1px;
+            margin: 8px 0;
+            background: linear-gradient(90deg, rgba(165,134,214,0.35), rgba(165,134,214,0.05));
+        }
+        #home-page .hc-moods { display: flex; flex-direction: column; gap: 7px; }
+        #home-page .hc-mood-row {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            grid-template-rows: auto auto;
+            column-gap: 6px;
+            row-gap: 2px;
+            align-items: center;
+        }
+        #home-page .hc-who {
+            grid-row: 1 / 3;
+            align-self: center;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #fff;
+            background: var(--home-icon, #a586d6);
+            border-radius: 999px;
+            padding: 3px 6px;
+            white-space: nowrap;
+            line-height: 1.2;
+        }
+        #home-page .hc-item {
+            font-size: 10px;
+            color: #5c6272;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #home-page .hc-mood-edit {
+            color: var(--home-icon, #a586d6);
+            text-decoration: underline dotted rgba(165,134,214,0.6);
+            text-underline-offset: 2px;
+            cursor: pointer;
+        }
+
+        /* 第二行 · 框二：摸鱼小记 */
+        #home-page .home-slack-card { display: flex; flex-direction: column; gap: 7px; cursor: pointer; }
+        #home-page .home-slack-card .hsc-label { color: var(--home-icon, #a586d6); }
+        #home-page .home-slack-card .hsc-label i { color: var(--home-icon, #a586d6); }
+        #home-page .hsl-current {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #4a5060;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+        #home-page .hsl-current.is-active { color: #b0722a; }
+        #home-page .hsl-list { display: flex; flex-direction: column; gap: 4px; margin-top: auto; }
+        #home-page .hsl-item {
+            font-size: 9.5px;
+            color: #7c8296;
+            line-height: 1.35;
+            display: flex;
+            gap: 4px;
+            align-items: baseline;
+        }
+        #home-page .hsl-item .hsl-t { color: var(--home-icon, #a586d6); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+        #home-page .hsl-item .hsl-x { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #home-page .hsl-empty { font-size: 9.5px; color: #a8aebd; line-height: 1.4; margin-top: auto; }
+
+        /* 第二行 · 框三：3 张拍立得（适度放大，叠放） */
+        #home-page .home-frames-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 10px 8px 8px;
+            overflow: visible;
+        }
+        #home-page .home-frames {
+            position: relative;
+            width: 100%;
+            height: 116px;
+            flex: 1 1 auto;
+            min-height: 112px;
+            cursor: pointer;
+        }
+        #home-page .home-frame {
+            position: absolute;
+            box-sizing: border-box;
+            width: 66%;
+            max-width: 92px;
+            min-width: 52px;
+            aspect-ratio: 1 / 1.2;
+            background: #ffffff;
+            border-radius: 4px;
+            border: 1px solid rgba(140, 150, 180, 0.28);
+            box-shadow: 0 5px 14px rgba(110, 120, 160, 0.24);
+            padding: 4px 4px 12px;
+            transition: transform 0.28s ease, left 0.28s ease, top 0.28s ease;
+            overflow: hidden;
+        }
+        #home-page .home-frame[data-frame="0"] { left: 2%;  top: 4px;  transform: rotate(-9deg); z-index: 1; }
+        #home-page .home-frame[data-frame="1"] { left: 17%; top: 12px; transform: rotate(3deg);  z-index: 2; }
+        #home-page .home-frame[data-frame="2"] { left: 32%; top: 20px; transform: rotate(10deg); z-index: 3; }
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="0"],
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="1"],
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="2"] {
+            left: 18%;
+            top: 12px;
+            transform: rotate(0deg) scale(0.8);
+            box-shadow: 0 2px 6px rgba(110, 120, 160, 0.12);
+            transition: transform 0.26s cubic-bezier(0.55,0,0.7,0.4), left 0.26s cubic-bezier(0.55,0,0.7,0.4), top 0.26s cubic-bezier(0.55,0,0.7,0.4);
+        }
+        #home-page .home-frames-tip { margin-top: 4px; font-size: 8.5px; color: #9aa1b5; }
+
+        /* 第五行：细长长方形条框 */
+        #home-page .home-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2px;
+            height: 54px;
+            padding: 6px 8px;
+            background: #ffffff;
+            border: 1px solid rgba(165, 134, 214, 0.24);
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(120, 100, 160, 0.08);
+        }
+        #home-page .home-bar-item {
+            flex: 1 1 0;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            user-select: none;
+            color: var(--home-icon, #a586d6);
+            transition: opacity 0.18s;
+        }
+        #home-page .home-bar-item:active { opacity: 0.6; }
+        #home-page .home-bar-item i { font-size: 15px; color: var(--home-icon, #a586d6); flex: 0 0 auto; }
+        #home-page .home-bar-item span {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: var(--home-icon, #a586d6);
+            white-space: nowrap;
+        }
+        #home-page .home-bar-sep { width: 1px; height: 20px; flex: 0 0 auto; background: rgba(165, 134, 214, 0.28); }
+
+        /* 白底下其它点缀色统一为淡紫 */
+        #home-page .home-clock-greet,
+        #home-page .hsc-label i,
+        #home-page .hac-label i { color: var(--home-icon, #a586d6); }
+        #home-page .home-av { border-color: #ffffff; }
+        #home-page .home-foot-text { color: var(--home-icon, #a586d6); }
+        #home-page .home-foot-line { background: linear-gradient(90deg, transparent, rgba(165,134,214,0.45)); }
+        #home-page .home-foot-line:last-child { background: linear-gradient(90deg, rgba(165,134,214,0.45), transparent); }
+
+        /* ==================== TA 的生活 弹窗 ==================== */
+        .life-modal-content {
+            max-width: 420px;
+            width: 92vw;
+            max-height: 82vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .life-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .life-header .modal-title i { color: var(--home-icon, #a586d6); }
+        .life-sub { font-size: 11px; color: var(--text-secondary); margin: 10px 0 8px; }
+        .life-tabs {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+            flex: 0 0 auto;
+            scrollbar-width: none;
+        }
+        .life-tabs::-webkit-scrollbar { display: none; }
+        .life-tab {
+            flex: 0 0 auto;
+            border: 1px solid var(--border-color);
+            background: var(--secondary-bg);
+            color: var(--text-secondary);
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 11px;
+            cursor: pointer;
+            font-family: var(--font-family);
+            white-space: nowrap;
+        }
+        .life-tab.active {
+            color: #fff;
+            background: var(--home-icon, #a586d6);
+            border-color: var(--home-icon, #a586d6);
+            font-weight: 600;
+        }
+        .life-timeline {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 4px 2px 8px;
+        }
+        .life-empty {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 12px;
+            padding: 40px 16px;
+            line-height: 1.8;
+        }
+        .life-day-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--home-icon, #a586d6);
+            margin: 10px 0 8px;
+            letter-spacing: 0.5px;
+        }
+        .life-event {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            position: relative;
+            padding: 0 0 14px 2px;
+        }
+        .life-event::before {
+            content: '';
+            position: absolute;
+            left: 29px;
+            top: 16px;
+            bottom: 0;
+            width: 1px;
+            background: rgba(165,134,214,0.28);
+        }
+        .life-event:last-child::before { display: none; }
+        .life-time {
+            flex: 0 0 40px;
+            font-size: 10.5px;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-secondary);
+            padding-top: 2px;
+        }
+        .life-dot {
+            flex: 0 0 auto;
+            width: 8px; height: 8px;
+            margin-top: 5px;
+            border-radius: 50%;
+            background: var(--home-icon, #a586d6);
+            box-shadow: 0 0 0 3px rgba(165,134,214,0.16);
+            z-index: 1;
+        }
+        .life-body { flex: 1 1 auto; min-width: 0; }
+        .life-place {
+            font-size: 10px;
+            color: var(--home-icon, #a586d6);
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+        .life-act { font-size: 12px; color: var(--text-primary); line-height: 1.45; word-break: break-word; }
+
+        /* ==================== 响应式 ==================== */
+        @media (max-width: 400px) {
+            #home-page .home-scroll { padding-left: 11px; padding-right: 11px; gap: 10px; }
+            #home-page .home-row { gap: 9px; }
+            #home-page .home-row2 { grid-template-columns: 1.28fr 0.98fr 1.06fr; }
+            #home-page .home-card { padding: 10px; border-radius: 14px; }
+            #home-page .home-tile { padding: 13px 6px; border-radius: 14px; gap: 6px; }
+            #home-page .home-tile i { font-size: 20px; }
+            #home-page .home-tile span { font-size: 11.5px; letter-spacing: 0.5px; }
+            #home-page .home-clock-date { font-size: 9.5px; letter-spacing: 0; }
+            #home-page .home-clock-time { font-size: 21px; letter-spacing: 1px; }
+            #home-page .home-clock-greet { font-size: 9px; }
+            #home-page .hc-item { font-size: 9.5px; }
+            #home-page .hc-who { font-size: 9px; padding: 2px 5px; }
+            #home-page .home-frame { width: 68%; max-width: 78px; min-width: 46px; }
+            #home-page .home-frames { height: 104px; min-height: 100px; }
+            #home-page .home-bar { height: 50px; padding: 5px 6px; }
+            #home-page .home-bar-item i { font-size: 14px; }
+            #home-page .home-bar-item span { font-size: 10px; }
+        }
+        @media (max-width: 360px) {
+            #home-page .home-row2 { grid-template-columns: 1.24fr 0.96fr 1.02fr; }
+            #home-page .hc-item { font-size: 9px; }
+            #home-page .hc-who { font-size: 8.5px; padding: 2px 4px; }
+            #home-page .home-bar-item { gap: 3px; }
+            #home-page .home-bar-item span { font-size: 9.5px; }
+            #home-page .home-anniv-inline { font-size: 11px; }
+        }
+
+        /* TA 的生活 · 记一笔者 */
+        .life-add-btn {
+            display: block;
+            width: 100%;
+            margin-top: 6px;
+            padding: 9px;
+            border: 1px dashed rgba(165,134,214,0.5);
+            border-radius: 12px;
+            background: rgba(165,134,214,0.06);
+            color: var(--home-icon, #a586d6);
+            font-size: 12px;
+            font-family: var(--font-family);
+            cursor: pointer;
+        }
+        .life-add-btn i { margin-right: 5px; }
+        .life-add-btn:active { background: rgba(165,134,214,0.16); }
+        .life-add-form {
+            margin-top: 10px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background: var(--secondary-bg);
+        }
+        .life-add-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .life-add-row > span { flex: 0 0 52px; font-size: 11px; color: var(--text-secondary); }
+        .life-add-row input {
+            flex: 1; min-width: 0;
+            padding: 7px 9px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--primary-bg);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-family: var(--font-family);
+            outline: none;
+        }
+        .life-add-row input:focus { border-color: var(--home-icon, #a586d6); }
+        .life-add-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        .life-add-actions .modal-btn { padding: 6px 16px; font-size: 12px; flex: 0 0 auto; }
+
+        /* 外观设置 → 主页主题：长标签（图标字体颜色）单行显示 */
+        #appearance-panel-home .home-theme-row .cs-slider-label {
+            width: auto;
+            min-width: 58px;
+            white-space: nowrap;
         }

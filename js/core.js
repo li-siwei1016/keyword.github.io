@@ -190,7 +190,7 @@ autoSendInterval: 5,
         emojiMixEnabled: true,
         redpacketChance: 10,
         momentReplyDelay: 30,
-        homeTheme: { accent: '', frame: '#ffffff', bg: '' }
+        homeTheme: { accent: '', frame: '#ffffff', bg: '', icon: '' }
             };
         }
 

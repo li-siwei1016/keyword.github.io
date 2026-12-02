@@ -1,17 +1,21 @@
 /**
- * home.js - 主页
- * 公告/声明结束后进入主页；包含：头像+链接波纹+随机签名+链接状态条、
- * 六张拍立得相框（上排 3 张 + 下排 3 张）、
- * 时间/对方状态/相遇纪念日、聊天/朋友圈/信件、字卡库/高级功能/设置。
- * 主页主题色/相框颜色/背景图可在 外观设置→主页主题 自定义。
+ * home.js - 主页（五行布局）
+ * 第一行：居中长方形框（双方头像 + 相遇纪念日 + 链接状态条）
+ * 第二行：时间问候与我/梦角状态心情 · 摸鱼小记 · 三张拍立得相框（可裁剪）
+ * 第三行：聊天 / 朋友圈 / 信件
+ * 第四行：TA 的生活 / TA 的手机
+ * 第五行：细长条框（字卡库 / 高级功能 / 设置）
+ * 默认纯白背景 + 淡紫图标；主题色 / 相框色 / 图标色 / 背景图可在
+ * 「外观设置 → 主页主题」自定义。
  */
 (function () {
     const PHOTOS_KEY = 'homePhotoFrames'; // localStorage
     const SIG_KEY = 'homeSignatures';     // localStorage {partner:'', me:'', day:'YYYY-MM-DD'}
 
-    // 默认主页主题：雪白相框 + 雪灰蓝点缀（保证白底文字可读）
+    // 默认主页主题：纯白背景 + 雪白相框 + 淡紫图标
     const DEFAULT_ACCENT = '#7f93a6';
     const DEFAULT_FRAME = '#ffffff';
+    const DEFAULT_ICON = '#a586d6';
 
     const SIG_POOL_PARTNER = [
         '在想你的第一百种方式', '今天的晚霞很好看，想分你一半', '把日子过成诗，把你放进日子里',
@@ -205,43 +209,74 @@
         gEl.textContent = greet;
     }
 
-    /* ---------------- Ta 的手机卡片 ---------------- */
+    /* ---------------- 第二行：状态心情卡 + 摸鱼小记卡 ---------------- */
+    function moodLabel(key) {
+        if (!key) return '';
+        let opts = [];
+        try {
+            if (typeof getAllMoodOptions === 'function') opts = getAllMoodOptions();
+            else if (typeof customMoodOptions !== 'undefined' && customMoodOptions.length) opts = customMoodOptions;
+            else if (typeof MOOD_OPTIONS !== 'undefined') opts = MOOD_OPTIONS;
+        } catch (e) {}
+        const o = opts.find(x => x.key === key);
+        return o ? `${o.kaomoji} ${o.label}` : String(key);
+    }
+    function hhmm(t) {
+        const d = new Date(t || Date.now());
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
     function renderHomePhoneCard() {
-        const moodEl = document.getElementById('home-status-mood-text');
-        const statusEl = document.getElementById('home-status-status-text');
-        const slackEl = document.getElementById('home-status-slacking-text');
-        // 心情：心晴手账今日记录
-        if (moodEl) {
-            try {
-                const data = window.moodData || {};
-                const entry = data[todayStr()] || {};
-                let moodTxt = '心情：还没有记录';
-                const opts = (typeof customMoodOptions !== 'undefined' && customMoodOptions.length ? customMoodOptions : (typeof MOOD_OPTIONS !== 'undefined' ? MOOD_OPTIONS : []));
-                if (entry.partner) {
-                    const opt = opts.find(o => o.key === entry.partner);
-                    moodTxt = '心情：' + (opt ? `${opt.kaomoji} ${opt.label}` : entry.partner);
-                }
-                moodEl.textContent = moodTxt;
-            } catch (e) {}
+        const pName = (typeof settings !== 'undefined' && settings.partnerName) || 'Ta';
+        let entry = {};
+        try { entry = (window.moodData || {})[todayStr()] || {}; } catch (e) {}
+
+        /* —— 框一：我与梦角的状态 / 心情 —— */
+        const myStatus = document.getElementById('hm-my-status');
+        const myMood = document.getElementById('hm-my-mood');
+        const pNameEl = document.getElementById('hm-partner-name');
+        const pStatus = document.getElementById('hm-partner-status');
+        const pMood = document.getElementById('hm-partner-mood');
+        // 我的状态：默认「在线」，可在 localStorage 覆盖
+        let mySt = '在线';
+        try { mySt = localStorage.getItem('homeMyStatus') || '在线'; } catch (e) {}
+        if (myStatus) myStatus.textContent = '状态：' + mySt;
+        if (myMood) myMood.textContent = '心情：' + (moodLabel(entry.user) || '未记录');
+        if (pNameEl) pNameEl.textContent = pName;
+        let pSt = '';
+        try { pSt = (typeof settings !== 'undefined' && settings.partnerStatus) || '在线'; } catch (e) {}
+        if (pStatus) pStatus.textContent = '状态：' + pSt;
+        if (pMood) pMood.textContent = '心情：' + (moodLabel(entry.partner) || '未记录');
+
+        /* —— 框二：摸鱼小记 —— */
+        const cur = document.getElementById('home-slack-current');
+        const list = document.getElementById('home-slack-log');
+        let activeTxt = '';
+        let log = [];
+        try { activeTxt = (typeof window.getSlackingText === 'function') ? window.getSlackingText() : ''; } catch (e) {}
+        try { log = (typeof window.getSlackingLog === 'function') ? window.getSlackingLog() : []; } catch (e) {}
+        if (cur) {
+            if (activeTxt) {
+                cur.textContent = '摸鱼中 · ' + activeTxt;
+                cur.classList.add('is-active');
+            } else {
+                cur.textContent = '此刻，' + pName + ' 正好好待着';
+                cur.classList.remove('is-active');
+            }
         }
-        // 状态：抓取字卡库的状态字卡（settings.partnerStatus 由状态库轮换取）
-        if (statusEl) {
-            try {
-                const st = (typeof settings !== 'undefined' && settings.partnerStatus) || '';
-                statusEl.textContent = '状态：' + (st || '—');
-            } catch (e) {}
-        }
-        // 摸鱼状态（触发时显示）
-        if (slackEl) {
-            try {
-                const txt = (typeof window.getSlackingText === 'function') ? window.getSlackingText() : '';
-                if (txt) {
-                    slackEl.textContent = '摸鱼中 · ' + txt;
-                    slackEl.style.display = '';
-                } else {
-                    slackEl.style.display = 'none';
-                }
-            } catch (e) {}
+        if (list) {
+            // 若当前正在摸鱼，历史里跳过最新一条（已在上方显示）
+            const shown = activeTxt ? log.slice(1, 4) : log.slice(0, 3);
+            if (!shown.length) {
+                list.innerHTML = '<div class="hsl-empty">还没有摸鱼记录<br>等 Ta 偶尔偷偷懒～</div>';
+            } else {
+                list.innerHTML = shown.map(r => {
+                    const place = (r.place || '').trim();
+                    const act = (r.act || '').trim();
+                    const txt = place || act ? `${place} · ${act}` : (r.text || '摸鱼了一会儿');
+                    return `<div class="hsl-item"><span class="hsl-t">${hhmm(r.time)}</span><span class="hsl-x">${esc(txt)}</span></div>`;
+                }).join('');
+            }
         }
     }
     window.renderHomePhoneCard = renderHomePhoneCard;
@@ -375,11 +410,14 @@
     }
 
     function initPhoneModal() {
-        const statusCard = document.getElementById('home-status-mood');
-        if (statusCard && !statusCard.dataset.pb) {
-            statusCard.dataset.pb = '1';
-            statusCard.addEventListener('click', openPhoneModal);
-        }
+        // 第四行「TA 的手机」入口（兼容旧版状态卡片 id）
+        ['home-tile-phone', 'home-status-mood'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && !el.dataset.pb) {
+                el.dataset.pb = '1';
+                el.addEventListener('click', openPhoneModal);
+            }
+        });
         const closeBtn = document.getElementById('close-phone-modal');
         if (closeBtn && !closeBtn.dataset.pb) {
             closeBtn.dataset.pb = '1';
@@ -440,15 +478,15 @@
         } catch (e) { return ''; }
     }
 
-    /* ---------------- 相框（6 张：上排 3 张 + 下排 3 张） ---------------- */
-    const FRAME_COUNT = 6;
+    /* ---------------- 相框（3 张：单行叠放） ---------------- */
+    const FRAME_COUNT = 3;
     function loadPhotos() {
         let arr;
         try { arr = JSON.parse(localStorage.getItem(PHOTOS_KEY) || 'null'); } catch (e) { arr = null; }
         if (!Array.isArray(arr)) arr = [];
-        // 旧版本只有 3 张 → 补齐到 6 槽；超长截断
+        // 旧版本为 6 张，取前 3 张；不足补齐空槽
+        arr = arr.slice(0, FRAME_COUNT);
         while (arr.length < FRAME_COUNT) arr.push(null);
-        if (arr.length > FRAME_COUNT) arr = arr.slice(0, FRAME_COUNT);
         return arr;
     }
     function savePhotos(arr) {
@@ -744,16 +782,14 @@
             const idx = Number(frame.dataset.frame) || 0;
             const photos = loadPhotos();
             if (!photos[idx]) { openPhotoPicker(idx); return; }
-            // 单击轮换：所在行的三张照片先收拢再散开，在中点交换顺序（两行各自独立）
-            const row = Math.floor(idx / 3);
-            const base = row * 3;
-            const a = photos[base], b = photos[base + 1], c = photos[base + 2];
+            // 单击轮换：三张照片先收拢再散开，在中点交换顺序
+            const a = photos[0], b = photos[1], c = photos[2];
             if (!(a || b || c)) return;
-            const cls = row === 0 ? 'hf-shuffling' : 'hf-shuffling2';
+            const cls = 'hf-shuffling';
             if (framesEl.classList.contains(cls)) return;
             framesEl.classList.add(cls);
             setTimeout(() => {
-                photos[base] = b; photos[base + 1] = c; photos[base + 2] = a;
+                photos[0] = b; photos[1] = c; photos[2] = a;
                 savePhotos(photos); renderFrames();
             }, 250);
             setTimeout(() => framesEl.classList.remove(cls), 560);
@@ -786,19 +822,34 @@
         const t = (typeof settings !== 'undefined' && settings.homeTheme) || {};
         page.style.setProperty('--home-accent', t.accent || DEFAULT_ACCENT);
         page.style.setProperty('--home-frame', t.frame || DEFAULT_FRAME);
-        const bgVal = t.bg ? `url(${t.bg})` : (window.BUILTIN_SNOW_BG ? `url(${window.BUILTIN_SNOW_BG})` : 'none');
+        // 默认纯白背景：不再自动套用内置雪景图，仅在用户上传背景图时铺图
+        const bgVal = t.bg ? `url(${t.bg})` : 'none';
         page.style.setProperty('--home-bg-image', bgVal);
+        page.style.setProperty('--home-bg-color', t.bg ? 'transparent' : '#ffffff');
+        page.style.backgroundColor = t.bg ? 'transparent' : '#ffffff';
+        // 图标 / 图标文字颜色（默认淡紫，可在外观设置修改）
+        const iconVal = t.icon || DEFAULT_ICON;
+        page.style.setProperty('--home-icon', iconVal);
+        try { document.documentElement.style.setProperty('--home-icon', iconVal); } catch (e) {}
         // 同步到根节点：朋友圈封面等其它页面复用同一张背景
         try { document.documentElement.style.setProperty('--home-bg-image', bgVal); } catch (e) {}
     }
     window.applyHomeTheme = applyHomeTheme;
-    window.HOME_THEME_DEFAULT = { accent: DEFAULT_ACCENT, frame: DEFAULT_FRAME };
+    window.HOME_THEME_DEFAULT = { accent: DEFAULT_ACCENT, frame: DEFAULT_FRAME, icon: DEFAULT_ICON };
 
     /* ---------------- 入口绑定 ---------------- */
     function triggerStub(id) {
         const el = document.getElementById(id);
         if (el) { el.click(); return true; }
         return false;
+    }
+
+    // 打开心晴手账并直接进入今日「我 / 梦角」的心情编辑
+    function openMoodEditor(who) {
+        if (typeof window.openMoodSelector === 'function') {
+            try { window.openMoodSelector(todayStr(), who); return; } catch (e) {}
+        }
+        triggerStub('mood-function');
     }
 
     function initHomeBindings() {
@@ -838,14 +889,45 @@
             tileSettings.dataset.hb = '1';
             tileSettings.addEventListener('click', () => showModal(document.getElementById('settings-modal')));
         }
-        const statusCard = document.getElementById('home-status-mood');
         const annivCard = document.getElementById('home-anniv-card');
         if (annivCard && !annivCard.dataset.hb) {
             annivCard.dataset.hb = '1';
             annivCard.addEventListener('click', () => triggerStub('anniversary-function'));
         }
 
-        // 首行左框头像：展示上传的头像，点击可上传 / 更换（复用聊天界面的头像上传弹窗）
+        /* —— 第四行：TA 的生活 —— */
+        const tileLife = document.getElementById('home-tile-life');
+        if (tileLife && !tileLife.dataset.hb) {
+            tileLife.dataset.hb = '1';
+            tileLife.addEventListener('click', () => {
+                if (typeof window.openLifeModal === 'function') window.openLifeModal();
+                else if (typeof showNotification === 'function') showNotification('功能加载中…', 'info');
+            });
+        }
+
+        /* —— 第二行 · 框一：点击卡片查看心晴手账；点击「我的心情」直达当日编辑 —— */
+        const clockCard = document.getElementById('home-clock-card');
+        if (clockCard && !clockCard.dataset.hb) {
+            clockCard.dataset.hb = '1';
+            clockCard.addEventListener('click', (e) => {
+                // 「我的 / 梦角 心情」单独处理：打开心晴手账并直接进入对应记录编辑
+                if (e.target.closest('#hm-my-mood')) { openMoodEditor('me'); return; }
+                if (e.target.closest('#hm-partner-mood')) { openMoodEditor('partner'); return; }
+                triggerStub('mood-function');
+            });
+        }
+
+        /* —— 第二行 · 框二：点击打开「TA 的手机 → 摸鱼小记」 —— */
+        const slackCard = document.getElementById('home-slack-card');
+        if (slackCard && !slackCard.dataset.hb) {
+            slackCard.dataset.hb = '1';
+            slackCard.addEventListener('click', () => {
+                openPhoneModal();
+                showPhoneView('slacking');
+            });
+        }
+
+        // 首行居中框头像：展示上传的头像，点击可上传 / 更换（复用聊天界面的头像上传弹窗）
         [['home-av-partner', true], ['home-av-me', false]].forEach(([id, isPartner]) => {
             const av = document.getElementById(id);
             if (av && !av.dataset.hb) {

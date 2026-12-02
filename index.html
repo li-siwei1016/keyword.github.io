@@ -184,9 +184,9 @@
     <!-- ==================== 主页 ==================== -->
     <div id="home-page" style="display:none;">
         <div class="home-scroll">
-            <!-- 第一行：链接 + 相框 -->
+            <!-- 第一行：居中长方形框（双方头像 → 相遇纪念日 → 链接状态） -->
             <div class="home-row home-row1">
-                <div class="home-card home-pair-card">
+                <div class="home-card home-pair-card" id="home-pair-card">
                     <div class="home-pair-avatars">
                         <div class="home-av-wrap">
                             <div class="home-av" id="home-av-partner"><i class="fas fa-user"></i></div>
@@ -202,41 +202,56 @@
                             <div class="home-sig" id="home-sig-me">…</div>
                         </div>
                     </div>
+                    <!-- 相遇纪念日：单独一行，位于双方头像下方、链接状态上方 -->
+                    <div class="home-anniv-inline" id="home-anniv-card" title="查看所有纪念日">
+                        <i class="fas fa-heart"></i>
+                        <span>我们已经相遇 <em id="home-anniv-days">—</em> 天</span>
+                        <span class="hac-sub" id="home-anniv-date">—</span>
+                    </div>
                     <div class="link-status-bar home-link-status" id="home-link-status-bar" title="链接状态">
                         <span class="ls-hearts" data-ls-hearts></span>
                         <span class="ls-label" data-ls-label></span>
                     </div>
                 </div>
+            </div>
+
+            <!-- 第二行：时间/双方状态心情 | 摸鱼小记 | 自定义相框 -->
+            <div class="home-row home-row2">
+                <!-- 框一：日期、时间、问候 + 我/梦角的状态与心情 -->
+                <div class="home-card home-clock-card" id="home-clock-card" title="点击查看心晴手账">
+                    <div class="hc-head">
+                        <div class="home-clock-date" id="home-clock-date">—</div>
+                        <div class="home-clock-time" id="home-clock-time">—</div>
+                        <div class="home-clock-greet" id="home-clock-greet">—</div>
+                    </div>
+                    <div class="hc-divider"></div>
+                    <div class="hc-moods">
+                        <div class="hc-mood-row">
+                            <span class="hc-who">我</span>
+                            <span class="hc-item" id="hm-my-status">状态：在线</span>
+                            <span class="hc-item hc-mood-edit" id="hm-my-mood" title="点击进入心晴手账修改">心情：未记录</span>
+                        </div>
+                        <div class="hc-mood-row">
+                            <span class="hc-who" id="hm-partner-name">Ta</span>
+                            <span class="hc-item" id="hm-partner-status">状态：—</span>
+                            <span class="hc-item" id="hm-partner-mood">心情：未记录</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- 框二：摸鱼小记 -->
+                <div class="home-card home-slack-card" id="home-slack-card" title="查看摸鱼小记">
+                    <div class="hsc-label"><i class="fas fa-mug-hot"></i> 摸鱼小记</div>
+                    <div class="hsl-current" id="home-slack-current">此刻，Ta 正好好待着</div>
+                    <div class="hsl-list" id="home-slack-log"></div>
+                </div>
+                <!-- 框三：自定义相框（3 张） -->
                 <div class="home-card home-frames-card" id="home-frames-card">
                     <div class="home-frames" id="home-frames">
                         <div class="home-frame" data-frame="0"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
                         <div class="home-frame" data-frame="1"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
                         <div class="home-frame" data-frame="2"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
-                        <div class="home-frame" data-frame="3"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
-                        <div class="home-frame" data-frame="4"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
-                        <div class="home-frame" data-frame="5"><div class="hf-img"></div><span class="hf-empty-hint">＋</span></div>
                     </div>
                     <div class="home-frames-tip">点击轮换 · 长按管理</div>
-                </div>
-            </div>
-
-            <!-- 第二行：时间 / 对方状态 / 纪念日 -->
-            <div class="home-row home-row2">
-                <div class="home-card home-clock-card" id="home-clock-card">
-                    <div class="home-clock-date" id="home-clock-date">—</div>
-                    <div class="home-clock-time" id="home-clock-time">—</div>
-                    <div class="home-clock-greet" id="home-clock-greet">—</div>
-                </div>
-                <div class="home-card home-status-card" id="home-status-mood" title="查看 Ta 的手机">
-                    <div class="hsc-label"><i class="fas fa-mobile-screen"></i> Ta 的手机</div>
-                    <div class="hsc-mood" id="home-status-mood-text">还没有记录</div>
-                    <div class="hsc-status" id="home-status-status-text">状态：—</div>
-                    <div class="hsc-slacking" id="home-status-slacking-text" style="display:none;"></div>
-                </div>
-                <div class="home-card home-anniv-card" id="home-anniv-card" title="查看所有纪念日">
-                    <div class="hac-label"><i class="fas fa-heart"></i> 相遇纪念日</div>
-                    <div class="hac-days"><em id="home-anniv-days">—</em> 天</div>
-                    <div class="hac-sub" id="home-anniv-date">点击查看所有纪念日</div>
                 </div>
             </div>
 
@@ -247,11 +262,21 @@
                 <div class="home-tile" id="home-tile-letter"><i class="fas fa-envelope"></i><span>信件</span></div>
             </div>
 
-            <!-- 第四行：字卡库 / 高级功能 / 设置 -->
-            <div class="home-row home-row4">
-                <div class="home-tile" id="home-tile-replies"><i class="fas fa-comment-dots"></i><span>字卡库</span></div>
-                <div class="home-tile" id="home-tile-advanced"><i class="fas fa-tools"></i><span>高级功能</span></div>
-                <div class="home-tile" id="home-tile-settings"><i class="fas fa-gear"></i><span>设置</span></div>
+            <!-- 第四行：TA 的生活 / TA 的手机 -->
+            <div class="home-row home-row4" id="home-row4">
+                <div class="home-tile" id="home-tile-life"><i class="fas fa-sun"></i><span>TA 的生活</span></div>
+                <div class="home-tile" id="home-tile-phone"><i class="fas fa-mobile-screen"></i><span>TA 的手机</span></div>
+            </div>
+
+            <!-- 第五行：细长条框（字卡库 / 高级功能 / 设置） -->
+            <div class="home-row home-row5">
+                <div class="home-bar">
+                    <div class="home-bar-item" id="home-tile-replies"><i class="fas fa-comment-dots"></i><span>字卡库</span></div>
+                    <span class="home-bar-sep"></span>
+                    <div class="home-bar-item" id="home-tile-advanced"><i class="fas fa-tools"></i><span>高级功能</span></div>
+                    <span class="home-bar-sep"></span>
+                    <div class="home-bar-item" id="home-tile-settings"><i class="fas fa-gear"></i><span>设置</span></div>
+                </div>
             </div>
 
             <!-- 页脚：填满底部留白，收束版面 -->
@@ -311,6 +336,19 @@
                     <div class="phone-view-body" id="phone-view-body"></div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- TA 的生活：记录梦角每天何时、何地、做了些什么 -->
+    <div class="modal" id="life-modal">
+        <div class="modal-content life-modal-content">
+            <div class="life-header">
+                <div class="modal-title" style="margin:0;border:none;padding:0;"><i class="fas fa-sun"></i><span>TA 的生活</span></div>
+                <button class="modal-btn modal-btn-secondary" id="close-life-modal">关闭</button>
+            </div>
+            <div class="life-sub">记录 Ta 每天何时、何地、做了些什么</div>
+            <div class="life-tabs" id="life-tabs"></div>
+            <div class="life-timeline" id="life-timeline"></div>
         </div>
     </div>
 
@@ -1199,6 +1237,11 @@
                 <input type="color" id="home-theme-frame" value="#ffffff">
                 <button class="ti-text-reset-btn" id="home-theme-frame-reset">恢复雪白</button>
             </div>
+            <div class="home-theme-row">
+                <span class="cs-slider-label">图标字体颜色</span>
+                <input type="color" id="home-theme-icon" value="#a586d6">
+                <button class="ti-text-reset-btn" id="home-theme-icon-reset">恢复淡紫</button>
+            </div>
             <div class="home-theme-row" style="align-items:flex-start;">
                 <span class="cs-slider-label" style="margin-top:6px;">背景图</span>
                 <div class="home-theme-bg-actions">
@@ -1210,7 +1253,7 @@
                     <input type="file" id="home-theme-bg-input" accept="image/*" style="display:none;">
                 </div>
             </div>
-            <p class="cs-hint">主题色影响主页按钮、爱心与波纹的颜色；背景图铺满主页。</p>
+            <p class="cs-hint">主题色影响爱心与波纹；图标字体颜色影响主页所有图标及文字；主页默认为纯白背景，上传背景图后可覆盖。</p>
         </div>
     </div>
 </div>
@@ -2643,6 +2686,7 @@
     <script src="js/features/period.js"></script>
     <script src="js/features/link-status.js"></script>
     <script src="js/features/home.js"></script>
+    <script src="js/features/life.js"></script>
     <script src="js/features/diary.js"></script>
     <script src="js/features/memo.js"></script>
     <script src="js/features/redpacket.js"></script>

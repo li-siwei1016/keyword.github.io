@@ -434,32 +434,50 @@ const tourSteps = [
     {
         element: '#home-page',
         title: "🏠 主页 · 概览",
-        content: "主页是你们的小小宇宙：<b>第一行</b>头像、链接波纹与签名；<b>第二行</b>时间问候、Ta 的状态、相遇纪念日；<b>第三行</b>聊天 / 朋友圈 / 信件；<b>第四行</b>字卡库 / 高级功能 / 设置。",
+        content: "主页是你们的小小宇宙：<b>第一行</b>双方头像、相遇纪念日与链接状态；<b>第二行</b>时间问候与双方状态心情、摸鱼小记、三张相框；<b>第三行</b>聊天 / 朋友圈 / 信件；<b>第四行</b> TA 的生活 / TA 的手机；<b>第五行</b>字卡库 / 高级功能 / 设置。纯白背景与图标颜色都能在外观设置里改。",
         position: 'center',
         onBefore: () => { if (isTourActive && typeof window.showHomePage === 'function') window.showHomePage(); }
     },
     {
-        element: '#home-frames-card',
-        title: "🖼 三合一相框",
-        content: "<b>单击</b>相框可轮换照片；<b>空白状态</b>下点击即可添加手机相册里的照片；<b>长按</b>会弹出「更换 / 删除」。",
+        element: '#home-anniv-card',
+        title: "💗 相遇纪念日 & 链接状态",
+        content: "首行居中的长方形框里是<b>双方头像</b>、<b>相遇纪念日</b>（从相遇第一天算起，点击可看全部纪念日）与<b>链接状态</b>；点击头像还能更换上传的头像。",
         position: 'bottom'
     },
     {
-        element: '#home-status-mood',
-        title: "📱 Ta 的手机 & 纪念日",
-        content: "中间是 <b>Ta 的手机</b>：能看到 Ta 的心情、状态与摸鱼状态，点进去还有 Ta 的朋友圈、信笺、心情手账和摸鱼小记；右侧是<b>相遇纪念日</b>，从相遇第一天算起，点击能看所有纪念日。",
+        element: '#home-clock-card',
+        title: "🕰 时间 / 双方状态心情",
+        content: "第二行左框有日期、时间与问候，下面是<b>我和梦角的状态与心情</b>：我的状态默认「在线」，点击心情可直达<b>心晴手账</b>修改；点击整框可查看心晴手账日历。",
+        position: 'bottom'
+    },
+    {
+        element: '#home-slack-card',
+        title: "☕ 摸鱼小记",
+        content: "第二行中框记录梦角的<b>摸鱼状态</b>：Ta 出现摸鱼时会在这里实时显示，下方还有最近的几条摸鱼记录；点进去可看完整小记。",
+        position: 'bottom'
+    },
+    {
+        element: '#home-frames-card',
+        title: "🖼 三张拍立得相框",
+        content: "<b>单击</b>相框可轮换照片；<b>空白状态</b>下点击即可从手机相册选图，选完还能<b>裁剪尺寸</b>适配相框；<b>长按</b>会弹出「更换 / 删除」。",
         position: 'bottom'
     },
     {
         element: '#home-tile-chat',
         title: "💬 聊天 / 朋友圈 / 信件",
-        content: "第三行是三个入口：<b>聊天</b>（全部聊天功能）、<b>朋友圈</b>（动态，界面参考微信朋友圈）、<b>信件</b>（信封投递）。",
+        content: "第三行是三个入口：<b>聊天</b>（全部聊天功能，顶部栏常驻固定）、<b>朋友圈</b>（动态）、<b>信件</b>（信封投递）。",
+        position: 'top'
+    },
+    {
+        element: '#home-row4',
+        title: "🌤 TA 的生活 / TA 的手机",
+        content: "第四行：<b>TA 的生活</b>按时间线记录梦角每天何时、何地、做了什么，还能自己「记一笔」；<b>TA 的手机</b>里是 Ta 的状态、朋友圈、信笺、心情手账与摸鱼小记。",
         position: 'top'
     },
     {
         element: '#home-tile-replies',
         title: "🗂 字卡库 / 高级功能 / 设置",
-        content: "第四行：<b>字卡库</b>里是自定义回复的全套功能；<b>高级功能</b>有消息统计、悬浮音乐、运势占卜、询问抉择、经期记录、重要日、日记本与备忘录；<b>设置</b>管理外观、聊天、数据与对象。",
+        content: "第五行细长条：<b>字卡库</b>是自定义回复的全套功能；<b>高级功能</b>有消息统计、悬浮音乐、运势占卜、询问抉择、经期记录、重要日、日记本与备忘录；<b>设置</b>管理外观（含主页图标颜色）、聊天、数据与对象。",
         position: 'top'
     },
     {
