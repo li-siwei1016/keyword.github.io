@@ -2349,46 +2349,49 @@
                 </button>
             </div>
             <div class="mp-scroll">
-                <div class="mp-cover" id="mp-cover">
-                    <div class="mp-cover-bg" id="mp-cover-bg"></div>
-                    <div class="mp-cover-me">
-                        <span class="mp-cover-name" id="mp-cover-name">我</span>
-                        <div class="m-av mp-cover-av" id="moments-av-user"></div>
+                <!-- 新版头部：去掉背景图与右下角大头像，梦角与我方头像居中并排 -->
+                <div class="mp-couple-header" id="mp-couple-header">
+                    <div class="mp-couple-avatars">
+                        <div class="mp-couple-av" id="moments-av-partner" title="梦角的头像"></div>
+                        <span class="mp-couple-heart" aria-hidden="true"><i class="fas fa-heart"></i></span>
+                        <div class="mp-couple-av" id="moments-av-user" title="我的头像"></div>
                     </div>
-                    <div id="moments-av-partner" style="display:none;"></div>
-                </div>
-                <div class="mp-bg-actions" id="mp-bg-actions">
-                    <button class="mp-bg-btn" id="mp-bg-view-btn" title="放大查看背景图"><i class="fas fa-expand"></i> 查看</button>
-                    <button class="mp-bg-btn" id="mp-bg-change-btn" title="更换背景图"><i class="fas fa-image"></i> 更换</button>
-                    <input type="file" id="mp-bg-input" accept="image/*" style="display:none;">
-                </div>
-                <div class="mp-sigline" id="mp-sigline" title="点击编辑签名">
-                    <i class="fas fa-pen-to-square"></i>
-                    <span id="moments-signature-text">点击设置签名</span>
+                    <div class="mp-couple-names">
+                        <span id="mp-partner-name">梦角</span>
+                        <i class="fas fa-heart"></i>
+                        <span id="mp-my-name">我</span>
+                    </div>
+                    <div class="mp-sigline" id="mp-sigline" title="点击编辑签名">
+                        <i class="fas fa-pen-to-square"></i>
+                        <span id="moments-signature-text">点击设置签名</span>
+                    </div>
                 </div>
 
-            <div class="moments-composer" id="moments-composer">
-                <textarea id="moment-text-input" class="moments-textarea" rows="3" placeholder="分享此刻的心情…"></textarea>
-                <div class="moments-composer-bar">
-                    <button class="moments-image-btn" id="moment-pick-image" title="添加图片">
-                        <i class="fas fa-image"></i>
+                <!-- QQ 动态风格发布条框：点击即可发布我方朋友圈动态 -->
+                <div class="mp-publish-bar" id="moments-publisher">
+                    <div class="mp-pb-av" id="mp-pb-av"></div>
+                    <button class="mp-pb-main" id="mp-pb-open" type="button" title="发布动态">
+                        <span>分享此刻的心情…</span>
+                        <i class="fas fa-pen"></i>
                     </button>
-                    <input type="file" id="moment-image-input" accept="image/*" style="display:none;">
-                    <div class="moments-image-preview" id="moment-image-preview"></div>
-                    <button class="modal-btn modal-btn-primary moments-publish-btn" id="moment-publish">发布</button>
+                    <button class="mp-pb-camera" id="mp-pb-camera" type="button" title="发布图片动态"><i class="fas fa-camera"></i></button>
                 </div>
-            </div>
-            <div id="moments-publisher" style="display:none;"></div>
 
-            <div class="moments-feed" id="moments-feed"></div>
+                <div class="moments-composer" id="moments-composer">
+                    <textarea id="moment-text-input" class="moments-textarea" rows="3" placeholder="分享此刻的心情…"></textarea>
+                    <div class="moments-composer-bar">
+                        <button class="moments-image-btn" id="moment-pick-image" title="添加图片">
+                            <i class="fas fa-image"></i>
+                        </button>
+                        <input type="file" id="moment-image-input" accept="image/*" style="display:none;">
+                        <div class="moments-image-preview" id="moment-image-preview"></div>
+                        <button class="modal-btn modal-btn-primary moments-publish-btn" id="moment-publish">发布</button>
+                    </div>
+                </div>
+
+                <div class="moments-feed" id="moments-feed"></div>
             </div>
         </div>
-    </div>
-
-    <!-- 朋友圈背景图全屏查看器 -->
-    <div class="mp-bg-viewer" id="mp-bg-viewer">
-        <img id="mp-bg-viewer-img" alt="背景图">
-        <div class="mp-bgv-tip">点击任意处关闭</div>
     </div>
 
     <div class="modal" id="period-modal">
@@ -2424,6 +2427,15 @@
             <div class="period-actions">
                 <button class="modal-btn modal-btn-primary" id="period-mark-start"><i class="fas fa-play"></i> 标注经期开始（今天）</button>
                 <button class="modal-btn modal-btn-secondary" id="period-mark-end"><i class="fas fa-stop"></i> 标注本次结束（今天）</button>
+            </div>
+            <!-- v13：自主选日期结束经期（可对进行中或历史记录改期） -->
+            <div class="period-date-row">
+                <div class="period-date-title"><i class="fas fa-calendar-day"></i> 自主选日期结束经期</div>
+                <div class="period-date-controls">
+                    <input type="date" id="period-end-date" aria-label="选择经期结束日期">
+                    <button class="modal-btn modal-btn-secondary" id="period-mark-end-date"><i class="fas fa-check"></i> 应用结束日期</button>
+                </div>
+                <div class="period-date-hint" id="period-end-hint">默认对最近一条进行中的记录生效，也可点历史记录「改期」。</div>
             </div>
             <div class="period-predict" id="period-predict"></div>
             <div class="ad-history period-history">
@@ -2669,6 +2681,7 @@
 <div id="dg-editor-modal" style="display:none;"></div>
     <!-- == 核心层 == -->
     <script src="js/config.js"></script>
+    <script src="js/features/message-popup.js"></script>
     <script src="js/utils.js"></script>
     <script src="js/backup-engine.js"></script>
     <script src="js/state.js"></script>

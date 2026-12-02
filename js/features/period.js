@@ -11,6 +11,7 @@
 let periodData = { enabled: false, records: [] };   // records: [{ start:'YYYY-MM-DD', end:'YYYY-MM-DD'|null }]
 let periodLoaded = false;
 let periodTicker = null;
+let periodEndTargetIndex = null;   // v13：正在「自主选日期结束 / 改期」的记录下标，null = 自动选最近一条
 
 const PERIOD_REMIND_TEXTS = [
     '快要到那几天了，记得提前备好红糖，这几天少吃凉的、注意保暖。',
@@ -215,21 +216,47 @@ function renderPeriodList() {
         list.innerHTML = `<div class="ad-empty">还没有记录</div>`;
         return;
     }
-    list.innerHTML = [...periodData.records].sort((a, b) => b.start.localeCompare(a.start)).map(r => `
+    list.innerHTML = periodData.records
+        .map((r, i) => ({ r, i }))
+        .sort((a, b) => b.r.start.localeCompare(a.r.start))
+        .map(({ r, i }) => `
         <div class="period-item">
             <span class="pi-dot${r.end ? ' ended' : ''}"></span>
             <span class="pi-text">${fmtMD(r.start)} 开始${r.end ? ' · ' + fmtMD(r.end) + ' 结束' : ' · 进行中'}</span>
             <span class="pi-tag">${r.end ? (diffDays(r.start, r.end) + 1) + ' 天' : '记录中'}</span>
+            <button class="pi-edit" data-pi="${i}" title="自主选日期结束 / 修改结束日期">改期</button>
         </div>`).join('');
 }
 
 function renderPeriodPanel() {
     const toggle = document.getElementById('period-enabled');
     if (toggle) toggle.checked = !!periodData.enabled;
+    const dateInput = document.getElementById('period-end-date');
+    if (dateInput && !dateInput.value) dateInput.value = todayISO();
     renderPeriodPredict();
     renderPeriodList();
     renderPeriodCalendar();
     updatePeriodBanner(false);
+}
+
+/* v13：把结束日期输入框与提示对齐到指定记录 */
+function focusPeriodEndDate(idx) {
+    const dateInput = document.getElementById('period-end-date');
+    const hint = document.getElementById('period-end-hint');
+    if (idx === null || !periodData.records[idx]) {
+        periodEndTargetIndex = null;
+        if (hint) hint.textContent = '默认对最近一条进行中的记录生效，也可点历史记录「改期」。';
+        return;
+    }
+    periodEndTargetIndex = idx;
+    const r = periodData.records[idx];
+    if (dateInput) {
+        dateInput.value = r.end || todayISO();
+        dateInput.max = todayISO();
+        try { dateInput.focus(); } catch (e) {}
+    }
+    if (hint) hint.textContent = `正在设置 ${fmtMD(r.start)} 开始这条记录的结束日期，选好后点「应用结束日期」。`;
+    if (typeof showNotification === 'function') showNotification('已选中该记录，请选择结束日期', 'info', 1600);
 }
 
 /* ---------------- 日历视图 ---------------- */
@@ -335,6 +362,7 @@ function markPeriodStart() {
         return;
     }
     periodData.records.push({ start: today, end: null });
+    periodEndTargetIndex = null;
     if (periodData.records.length > 36) periodData.records = periodData.records.slice(-36);
     savePeriodData();
     renderPeriodPredict();
@@ -348,30 +376,60 @@ function markPeriodStart() {
     }
 }
 
+/* 标注本次结束（今天）：保留原按钮，内部走统一的按日期结束逻辑 */
 function markPeriodEnd() {
+    markPeriodEndOnDate(todayISO());
+}
+
+/* v13：自主选日期结束经期
+   · 可指定任意不早于开始日、不晚于今天的日期
+   · 默认作用于最近一条进行中的记录；点历史记录「改期」可修改任意一条的结束日期 */
+function markPeriodEndOnDate(dateISO) {
     if (!periodData.enabled) {
         showNotification('请先启用经期记录', 'warning');
-        return;
+        return false;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO || '')) {
+        showNotification('请先选择有效的结束日期', 'error');
+        return false;
     }
     const today = todayISO();
-    // 找到最近一条未结束的记录
-    for (let i = periodData.records.length - 1; i >= 0; i--) {
-        const r = periodData.records[i];
-        if (!r.end) {
-            if (diffDays(r.start, today) < 0) {
-                showNotification('结束日期不能早于开始日期', 'error');
-                return;
-            }
-            r.end = today;
-            savePeriodData();
-            renderPeriodPredict();
-            renderPeriodCalendar();
-            renderPeriodList();
-            showNotification('已记录经期结束', 'success');
-            return;
-        }
+    if (dateISO > today) {
+        showNotification('结束日期不能晚于今天', 'error');
+        return false;
     }
-    showNotification('没有进行中的经期记录', 'info');
+    if (!periodData.records.length) {
+        showNotification('还没有经期记录，请先标注开始', 'warning');
+        return false;
+    }
+
+    let idx;
+    if (periodEndTargetIndex !== null && periodData.records[periodEndTargetIndex]) {
+        idx = periodEndTargetIndex;
+    } else {
+        // 优先最近一条未结束记录；否则允许给最近一条历史记录改期
+        for (let i = periodData.records.length - 1; i >= 0; i--) {
+            if (!periodData.records[i].end) { idx = i; break; }
+        }
+        if (idx === undefined) idx = periodData.records.length - 1;
+    }
+
+    const r = periodData.records[idx];
+    if (diffDays(r.start, dateISO) < 0) {
+        showNotification('结束日期不能早于开始日期（' + fmtMD(r.start) + '）', 'error');
+        return false;
+    }
+
+    r.end = dateISO;
+    periodEndTargetIndex = null;
+    savePeriodData();
+    renderPeriodPredict();
+    renderPeriodCalendar();
+    renderPeriodList();
+    const hint = document.getElementById('period-end-hint');
+    if (hint) hint.textContent = '默认对最近一条进行中的记录生效，也可点历史记录「改期」。';
+    showNotification('已将 ' + fmtMD(r.start) + ' 开始的经期结束日期设为 ' + fmtMD(dateISO), 'success');
+    return true;
 }
 
 /* ---------------- 初始化 ---------------- */
@@ -416,6 +474,27 @@ function initPeriodModule() {
         endBtn.addEventListener('click', markPeriodEnd);
     }
 
+    // v13：自主选日期结束经期
+    const endCustomBtn = document.getElementById('period-mark-end-date');
+    const endDateInput = document.getElementById('period-end-date');
+    if (endCustomBtn && endDateInput && !endCustomBtn.dataset.periodBound) {
+        endCustomBtn.dataset.periodBound = '1';
+        endDateInput.max = todayISO();
+        if (!endDateInput.value) endDateInput.value = todayISO();
+        endCustomBtn.addEventListener('click', () => markPeriodEndOnDate(endDateInput.value));
+        endDateInput.addEventListener('change', () => {
+            if (endDateInput.value > todayISO()) endDateInput.value = todayISO();
+        });
+    }
+    const listEl = document.getElementById('period-list');
+    if (listEl && !listEl.dataset.periodBound) {
+        listEl.dataset.periodBound = '1';
+        listEl.addEventListener('click', (e) => {
+            const btn = e.target.closest('.pi-edit');
+            if (btn) focusPeriodEndDate(parseInt(btn.dataset.pi, 10));
+        });
+    }
+
     const prevBtn = document.getElementById('period-cal-prev');
     if (prevBtn && !prevBtn.dataset.periodBound) {
         prevBtn.dataset.periodBound = '1';
@@ -434,6 +513,7 @@ function initPeriodModule() {
             if (!periodData.records.length) return;
             if (!confirm('清空全部经期记录？推算结果也会一并清除。')) return;
             periodData.records = [];
+            periodEndTargetIndex = null;
             savePeriodData();
             renderPeriodPanel();
         });
@@ -457,3 +537,5 @@ if (document.readyState === 'loading') {
 
 window.initPeriodModule = initPeriodModule;
 window.openPeriodPanel = openPeriodPanel;
+window.markPeriodEndOnDate = markPeriodEndOnDate;
+window.focusPeriodEndDate = focusPeriodEndDate;

@@ -1,21 +1,32 @@
 /**
- * moments.js - 动态
+ * moments.js - 动态（v13）
  * · 对方可以从「字卡库 / 表情包」发布动态
- * · 我方可以自定义发布（文字 + 图片）
- * · 双方可以点赞、评论；对方会按字卡库与表情包回复我的评论（次数不限）
+ * · 我方可以自定义发布（文字 + 图片），发布条框参考 QQ 动态
+ * · 双方都可以点赞、评论；评论支持「回复某条评论」（双方均可互相回复）
+ * · 对方会点赞 / 评论我方动态；我方也可以给自己的动态点赞
  * · 对方发布概率可在「聊天设置 · 节奏」中调节（5% - 100%）
  */
 
-let momentsData = [];            // [{ id, author, text, image, time, likes:[{by,time}], comments:[{id,by,text,image,time}] }]
+let momentsData = [];            // [{ id, author, text, image, time, likes:[{by,time}], comments:[{id,by,text,image,time,replyTo,replyToName}] }]
 let momentsLoaded = false;
 let momentsPanelOpen = false;
 let momentsUnread = 0;
 let momentsComposerImage = null;
 let momentsTicker = null;
 const momentCommentDrafts = {};
+const momentReplyTarget = {};    // postId -> { id, name }（正在回复哪条评论）
 
 const MOMENTS_MIN_GAP = 5 * 60 * 1000;   // 对方两条动态之间的最短间隔
 const MOMENTS_TICK = 3 * 60 * 1000;      // 概率判定间隔
+
+const PARTNER_MOMENT_LINES = [
+    '看到啦，今天也要好好的呀。',
+    '这张我存下来了，好喜欢。',
+    '想你了，看到你发的就开心。',
+    '我在呢，一直都在。',
+    '记录得真好，下次也带我一个。',
+    '嘿嘿，偷偷点个赞再留句话。'
+];
 
 function mEsc(str) {
     return String(str == null ? '' : str)
@@ -149,20 +160,36 @@ function renderMomentsFeed() {
     }
 
     feed.innerHTML = sorted.map(post => {
-        const likedByMe = post.likes.some(l => l.by === 'user');
-        const likedByPartner = post.likes.some(l => l.by === 'partner');
-        const likeCount = post.likes.length;
+        const likes = Array.isArray(post.likes) ? post.likes : [];
+        const comments = Array.isArray(post.comments) ? post.comments : [];
+        const likedByMe = likes.some(l => l.by === 'user');
+        const likedByPartner = likes.some(l => l.by === 'partner');
+        const likeCount = likes.length;
         const likeTitle = [
             likedByMe ? '我' : null,
             likedByPartner ? momentName('partner') : null
         ].filter(Boolean).join('、');
+        // 我方动态：明确提供「点赞自己朋友圈」入口
+        const likeLabel = post.author === 'user'
+            ? (likedByMe ? '已赞' : '赞自己')
+            : (likeCount || '赞');
+        const rt = momentReplyTarget[post.id] || null;
 
-        const commentsHtml = post.comments.map(c => `
-            <div class="moment-comment">
-                <span class="mc-name">${mEsc(momentName(c.by))}</span>${c.text ? mEsc(c.text) : ''}
+        const commentsHtml = comments.map(c => {
+            const replyName = c.replyToName ? mEsc(c.replyToName) : '';
+            const replyLabel = replyName
+                ? `<span class="mc-reply">回复 <b>${replyName}</b></span>`
+                : '';
+            return `<div class="moment-comment" data-act="reply-comment" data-comment="${mEsc(c.id)}" title="点击回复这条评论">
+                <span class="mc-name">${mEsc(momentName(c.by))}</span>${replyLabel}${c.text ? '<span class="mc-text">' + mEsc(c.text) + '</span>' : ''}
                 ${c.image ? `<img class="mc-img" src="${mEsc(c.image)}" alt="表情" data-act="view-image" data-src="${mEsc(c.image)}">` : ''}
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
+
+        const replyChip = rt
+            ? `<div class="moment-reply-chip"><span>正在回复 <b>${mEsc(rt.name)}</b></span><button type="button" data-act="cancel-reply" title="取消回复"><i class="fas fa-xmark"></i></button></div>`
+            : '';
+        const placeholder = rt ? `回复 ${rt.name}：` : '说点什么…';
 
         return `<article class="moment-card" data-post="${mEsc(post.id)}">
             <div class="moment-head">
@@ -176,16 +203,20 @@ function renderMomentsFeed() {
             ${post.image ? `<div class="moment-img"><img src="${mEsc(post.image)}" alt="动态图片" data-act="view-image" data-src="${mEsc(post.image)}"></div>` : ''}
             <div class="moment-actions">
                 <button class="moment-act${likedByMe ? ' liked' : ''}" data-act="like" title="${likeTitle ? mEsc(likeTitle) + ' 赞过' : '点赞'}">
-                    <i class="fa${likedByMe ? 's' : 'r'} fa-heart"></i><span>${likeCount || '赞'}</span>
+                    <i class="fa${likedByMe ? 's' : 'r'} fa-heart"></i><span>${likeLabel}</span>
                 </button>
                 <button class="moment-act" data-act="focus-comment">
-                    <i class="far fa-comment"></i><span>${post.comments.length || '评论'}</span>
+                    <i class="far fa-comment"></i><span>${comments.length || '评论'}</span>
                 </button>
+                ${post.author === 'user'
+                    ? `<button class="moment-act moment-act-partner" data-act="partner-react" title="让 Ta 点赞并评论这条动态"><i class="fas fa-user-circle"></i><span>Ta 互动</span></button>`
+                    : ''}
             </div>
             <div class="moment-comments">
                 ${commentsHtml}
+                ${replyChip}
                 <div class="moment-comment-input">
-                    <input type="text" data-comment-input="${mEsc(post.id)}" placeholder="说点什么…" value="${mEsc(momentCommentDrafts[post.id] || '')}">
+                    <input type="text" data-comment-input="${mEsc(post.id)}" placeholder="${mEsc(placeholder)}" value="${mEsc(momentCommentDrafts[post.id] || '')}">
                     <button data-act="send-comment" title="发送"><i class="fas fa-paper-plane"></i></button>
                 </div>
             </div>
@@ -211,35 +242,42 @@ function markMomentsUnread() {
 function likeMoment(postId, by) {
     const post = momentsData.find(p => String(p.id) === String(postId));
     if (!post) return;
+    if (!Array.isArray(post.likes)) post.likes = [];
     const idx = post.likes.findIndex(l => l.by === by);
     if (idx >= 0) {
-        post.likes.splice(idx, 1);
+        post.likes.splice(idx, 1);          // 再点一次 = 取消赞
     } else {
-        post.likes.push({ by, time: Date.now() });
+        post.likes.push({ by, time: Date.now() });   // 我方也能给自己的动态点赞
     }
     saveMomentsData();
     renderMomentsFeed();
 }
 
-function addMomentComment(postId, by, text, image) {
+/* replyTo: { id, name } —— 非空表示「回复某条评论」 */
+function addMomentComment(postId, by, text, image, replyTo) {
     const post = momentsData.find(p => String(p.id) === String(postId));
-    if (!post) return;
-    if (!text && !image) return;
-    post.comments.push({
+    if (!post) return null;
+    if (!text && !image) return null;
+    if (!Array.isArray(post.comments)) post.comments = [];
+    const comment = {
         id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         by,
         text: text || '',
         image: image || null,
-        time: Date.now()
-    });
+        time: Date.now(),
+        replyTo: replyTo && replyTo.id ? String(replyTo.id) : '',
+        replyToName: replyTo && replyTo.name ? String(replyTo.name) : ''
+    };
+    post.comments.push(comment);
     saveMomentsData();
     renderMomentsFeed();
     if (by === 'partner') markMomentsUnread();
+    return comment;
 }
 
-/* 我方评论后，对方用字卡库 / 表情包回复（次数不限）
+/* 我方评论 / 回复后，对方用字卡库 / 表情包「回复」这条评论（双方可互相回复，次数不限）
    回复等待时间可在 聊天设置→节奏 调节（默认 30s） */
-function partnerReplyToComment(postId) {
+function partnerReplyToComment(postId, targetCommentId) {
     const textPool = getMomentReplyPool();
     const stickers = getPartnerStickerPool();
     const rounds = Math.random() < 0.68 ? 1 : 2;
@@ -251,15 +289,27 @@ function partnerReplyToComment(postId) {
             const post = momentsData.find(p => String(p.id) === String(postId));
             if (!post) return;
 
+            // 定位要回复的我方评论：优先指定 id，否则取最后一条我方评论
+            let target = null;
+            if (targetCommentId) {
+                target = post.comments.find(c => String(c.id) === String(targetCommentId));
+            }
+            if (!target) {
+                for (let j = post.comments.length - 1; j >= 0; j--) {
+                    if (post.comments[j].by === 'user') { target = post.comments[j]; break; }
+                }
+            }
+            const replyTo = target ? { id: target.id, name: momentName('user') } : null;
+
             const useSticker = stickers.length > 0 && Math.random() < 0.3;
             const image = useSticker ? pickRandom(stickers) : null;
             let text = '';
             if (!image || Math.random() < 0.55) {
-                text = pickRandom(textPool) || '';
+                text = pickRandom(textPool) || pickRandom(PARTNER_MOMENT_LINES) || '';
             }
-            if (!text && !image) return;
+            if (!text && !image) text = pickRandom(PARTNER_MOMENT_LINES) || '看到啦';
 
-            addMomentComment(postId, 'partner', text, image);
+            addMomentComment(postId, 'partner', text, image, replyTo);
             if (Math.random() < 0.35) {
                 const p = momentsData.find(p2 => String(p2.id) === String(postId));
                 if (p && !p.likes.some(l => l.by === 'partner')) {
@@ -272,30 +322,41 @@ function partnerReplyToComment(postId) {
     }
 }
 
-/* 我方发布后，对方点赞 / 评论 */
-function partnerReactToMyPost(postId) {
+/* 我方发布（或点「Ta 互动」）后，梦角点赞 + 评论我方动态
+   v13 改为必定发生，直观呈现「梦角点赞评论我方朋友圈」 */
+function partnerReactToMyPost(postId, immediate) {
+    const quick = !!immediate;
+    const likeWait = quick ? 350 + Math.random() * 400 : 1800 + Math.random() * 2600;
+    const commentWait = quick ? 900 + Math.random() * 500 : 4200 + Math.random() * 3800;
+
+    // 梦角点赞
     setTimeout(() => {
         const post = momentsData.find(p => String(p.id) === String(postId));
         if (!post) return;
-        if (Math.random() < 0.7 && !post.likes.some(l => l.by === 'partner')) {
+        if (!Array.isArray(post.likes)) post.likes = [];
+        if (!post.likes.some(l => l.by === 'partner')) {
             post.likes.push({ by: 'partner', time: Date.now() });
             saveMomentsData();
             renderMomentsFeed();
+            if (momentsPanelOpen && typeof showNotification === 'function') {
+                showNotification(momentName('partner') + ' 赞了你的动态', 'info', 1800);
+            }
         }
-    }, 2200 + Math.random() * 3500);
+    }, likeWait);
 
-    if (Math.random() < 0.65) {
+    // 梦角评论
+    setTimeout(() => {
+        const post = momentsData.find(p => String(p.id) === String(postId));
+        if (!post) return;
         const textPool = getMomentReplyPool();
         const stickers = getPartnerStickerPool();
-        setTimeout(() => {
-            const post = momentsData.find(p => String(p.id) === String(postId));
-            if (!post) return;
-            const image = (stickers.length && Math.random() < 0.25) ? pickRandom(stickers) : null;
-            const text = pickRandom(textPool) || '';
-            if (!text && !image) return;
-            addMomentComment(postId, 'partner', text, image);
-        }, 6000 + Math.random() * 6000);
-    }
+        const image = (stickers.length && Math.random() < 0.25) ? pickRandom(stickers) : null;
+        const text = pickRandom(textPool) || pickRandom(PARTNER_MOMENT_LINES) || '看到啦，我在呢。';
+        addMomentComment(postId, 'partner', text, image);
+        if (momentsPanelOpen && typeof showNotification === 'function') {
+            showNotification(momentName('partner') + ' 评论了你的动态', 'info', 1800);
+        }
+    }, commentWait);
 }
 
 /* ---------------- 发布 ---------------- */
@@ -515,6 +576,18 @@ function renderMomentsHeader() {
     fill(wrapP, 'partner', 'partnerAvatarFrame');
     fill(wrapU, 'user', 'myAvatarFrame');
 
+    // v13：居中头像下方的双方昵称 + QQ 动态发布条左侧的我方头像
+    const pn = document.getElementById('mp-partner-name');
+    if (pn) pn.textContent = momentName('partner');
+    const mn = document.getElementById('mp-my-name');
+    if (mn) mn.textContent = momentName('user');
+    const pbAv = document.getElementById('mp-pb-av');
+    if (pbAv) {
+        pbAv.innerHTML = momentAvatar('user');
+        const pbImg = pbAv.querySelector('img');
+        if (pbImg) pbImg.classList.add('m-av-img');
+    }
+
     // 我方头像下方：自定义签名（点击编辑）
     const sigEl = document.getElementById('moments-signature-text');
     if (sigEl) {
@@ -664,11 +737,28 @@ function initMomentsModule() {
         topBtn.addEventListener('click', () => { openMomentsPanel(); });
     }
 
-    // 封面上的空白发表框：点框或点 + 号展开编辑
+    // QQ 动态风格发布条框：点条框展开编辑器，点相机直接展开并打开图片选择
     const publisher = document.getElementById('moments-publisher');
     if (publisher && !publisher.dataset.momentsBound) {
         publisher.dataset.momentsBound = '1';
         publisher.addEventListener('click', () => toggleMomentComposer(true));
+    }
+    const pbOpen = document.getElementById('mp-pb-open');
+    if (pbOpen && !pbOpen.dataset.momentsBound) {
+        pbOpen.dataset.momentsBound = '1';
+        pbOpen.addEventListener('click', (e) => { e.stopPropagation(); toggleMomentComposer(true); });
+    }
+    const pbCamera = document.getElementById('mp-pb-camera');
+    if (pbCamera && !pbCamera.dataset.momentsBound) {
+        pbCamera.dataset.momentsBound = '1';
+        pbCamera.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleMomentComposer(true);
+            setTimeout(() => {
+                const fi = document.getElementById('moment-image-input');
+                if (fi) fi.click();
+            }, 180);
+        });
     }
 
     const entry = document.getElementById('moments-function');
@@ -787,6 +877,25 @@ function initMomentsModule() {
             } else if (act === 'send-comment') {
                 const input = card.querySelector('[data-comment-input]');
                 submitMomentComment(postId, input);
+            } else if (act === 'reply-comment') {
+                // 点某条评论 → 进入「回复这条评论」状态（双方评论均可回复）
+                const post = momentsData.find(p => String(p.id) === String(postId));
+                const c = post && post.comments.find(x => String(x.id) === String(actEl.dataset.comment));
+                if (c) {
+                    momentReplyTarget[postId] = { id: c.id, name: momentName(c.by) };
+                    renderMomentsFeed();
+                    const freshCard = [...document.querySelectorAll('.moment-card')]
+                        .find(el => el.dataset.post === String(postId));
+                    const freshInput = freshCard && freshCard.querySelector('[data-comment-input]');
+                    if (freshInput) freshInput.focus();
+                }
+            } else if (act === 'cancel-reply') {
+                delete momentReplyTarget[postId];
+                renderMomentsFeed();
+            } else if (act === 'partner-react') {
+                // 手动让梦角点赞 + 评论我方动态
+                partnerReactToMyPost(postId, true);
+                if (typeof showNotification === 'function') showNotification('已叫 Ta 来看这条动态', 'info', 1500);
             } else if (act === 'clear-image') {
                 momentsComposerImage = null;
                 renderMomentImagePreview();
@@ -829,9 +938,12 @@ function submitMomentComment(postId, input) {
     const text = input.value.trim();
     if (!text) return;
 
+    const replyTo = momentReplyTarget[postId] || null;
     delete momentCommentDrafts[postId];
-    addMomentComment(postId, 'user', text, null);
-    partnerReplyToComment(postId);
+    delete momentReplyTarget[postId];
+    const comment = addMomentComment(postId, 'user', text, null, replyTo);
+    // 对方会「回复」我方刚发的这条评论（双方可互相回复）
+    partnerReplyToComment(postId, comment ? comment.id : null);
 }
 
 if (document.readyState === 'loading') {

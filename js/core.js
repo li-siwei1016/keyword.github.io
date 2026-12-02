@@ -1375,10 +1375,21 @@ const addMessage = (message) => {
         }
     } catch (e) {}
 
-    // 对方发来消息时，若主页打开中，在「聊天」图标上记未读红点
+    // 对方发来消息（sender 可能是 'partner'、梦角昵称或其它非我方值）
+    // → 统一记未读红点 + 后台微信式消息弹窗
     try {
-        if (message.sender === 'partner' && typeof window.markChatUnread === 'function') {
-            window.markChatUnread();
+        const incoming = !!message &&
+            message.sender !== 'user' &&
+            message.sender !== 'system' &&
+            message.sender != null &&
+            message.type !== 'system';
+        if (incoming) {
+            if (typeof window.markChatUnread === 'function') window.markChatUnread();
+            if (typeof window._onIncomingPartnerMessage === 'function') {
+                window._onIncomingPartnerMessage(message);
+            } else {
+                (window.__pendingPartnerMsgHooks = window.__pendingPartnerMsgHooks || []).push(message);
+            }
         }
     } catch (e) {}
 

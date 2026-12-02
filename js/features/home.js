@@ -49,6 +49,7 @@
         page.style.display = 'block';
         homeOpen = true;
         renderHome();
+        updateChatDot();
         // 头像可能异步加载，补两次重试确保上传的头像显示
         setTimeout(renderAvatars, 800);
         setTimeout(renderAvatars, 2400);
@@ -67,32 +68,54 @@
     window.isHomeOpen = () => homeOpen;
 
     /* ---------------- 聊天未读红点 ---------------- */
+    // v13：sender 判定统一由 core.js 处理（任何非我方、非系统消息都算新消息）
+    // 这里仅负责计数、持久化与显示；后台（标签页隐藏）时也会累计
     let chatUnread = 0;
+    function chatUnreadKey() {
+        // 固定键：避免会话初始化前后 getStorageKey() 结果不一致导致读写不同键
+        return 'CHAT_APP_V3_chatUnread';
+    }
+    function saveChatUnread() {
+        try { localStorage.setItem(chatUnreadKey(), String(chatUnread)); } catch (e) {}
+    }
+    function loadChatUnread() {
+        try {
+            const v = parseInt(localStorage.getItem(chatUnreadKey()) || '0', 10);
+            chatUnread = isNaN(v) || v < 0 ? 0 : v;
+        } catch (e) { chatUnread = 0; }
+    }
     function updateChatDot() {
         const dot = document.getElementById('chat-unread-dot');
-        if (dot) dot.style.display = chatUnread > 0 ? 'block' : 'none';
+        if (!dot) return;
+        dot.style.display = chatUnread > 0 ? 'flex' : 'none';
+        dot.textContent = chatUnread > 1 ? (chatUnread > 99 ? '99+' : String(chatUnread)) : '';
+        dot.classList.toggle('has-count', chatUnread > 1);
+    }
+    function anyVisibleModal() {
+        try {
+            return [...document.querySelectorAll('.modal')].some(m => {
+                const cs = getComputedStyle(m);
+                return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0;
+            });
+        } catch (e) { return false; }
     }
     function markChatUnread() {
-        // 主页打开、或有弹窗盖住聊天页时记为未读（聊天页正面可见时不记）
-        let covered = homeOpen;
-        if (!covered) {
-            try {
-                covered = [...document.querySelectorAll('.modal')].some(m => {
-                    const cs = getComputedStyle(m);
-                    return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0;
-                });
-            } catch (e) {}
-        }
+        // 主页打开、有弹窗遮挡、或标签页在后台 → 记为未读；聊天页正面可见时不记
+        const covered = homeOpen || document.hidden || anyVisibleModal();
         if (!covered) return;
         chatUnread += 1;
+        saveChatUnread();
         updateChatDot();
     }
     function clearChatUnread() {
         chatUnread = 0;
+        saveChatUnread();
         updateChatDot();
     }
     window.markChatUnread = markChatUnread;
     window.clearChatUnread = clearChatUnread;
+    window.getChatUnread = () => chatUnread;
+    loadChatUnread();
 
     /* ---------------- 渲染 ---------------- */
     function renderHome() {

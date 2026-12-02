@@ -13566,3 +13566,318 @@
             min-width: 58px;
             white-space: nowrap;
         }
+
+        /* ================================================================
+           v13 样式：主页相框去白框 / 朋友圈改版 / 经期选日期 /
+                    聊天未读数红点 / 后台微信式消息弹窗
+           ================================================================ */
+
+        /* ---------- v13 · 第二行右侧：去掉白色卡片外框，只留三张拍立得 ---------- */
+        #home-page .home-frames-card {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        #home-page .home-frames {
+            position: relative !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 116px !important;
+            flex: 1 1 auto !important;
+            cursor: pointer;
+        }
+        #home-page .home-frame {
+            position: absolute !important;
+            box-sizing: border-box !important;
+            width: 62% !important;
+            max-width: 96px !important;
+            min-width: 50px !important;
+            aspect-ratio: 1 / 1.2 !important;
+            background: #ffffff !important;
+            border: 1px solid rgba(140, 150, 180, 0.24) !important;
+            border-radius: 4px !important;
+            box-shadow: 0 6px 16px rgba(110, 120, 160, 0.24) !important;
+            padding: 4px 4px 13px !important;
+            overflow: hidden !important;
+            transition: transform 0.28s ease, left 0.28s ease, top 0.28s ease !important;
+        }
+        #home-page .home-frame[data-frame="0"] { left: 0% !important;  top: 8px !important;  transform: rotate(-10deg) !important; z-index: 1 !important; }
+        #home-page .home-frame[data-frame="1"] { left: 19% !important; top: 0px !important;  transform: rotate(2deg) !important;  z-index: 2 !important; }
+        #home-page .home-frame[data-frame="2"] { left: 38% !important; top: 10px !important; transform: rotate(11deg) !important; z-index: 3 !important; }
+        #home-page .home-frame .hf-img { border-radius: 2px !important; }
+        #home-page .home-frame .hf-empty-hint { inset: 4px 4px 13px !important; font-size: 21px !important; }
+        #home-page .home-frames-tip { margin-top: 2px !important; font-size: 8px !important; color: #a3a9ba !important; }
+        /* 单击轮换：三张先收拢到中间（沿用既有 .hf-shuffling 动画） */
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="0"],
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="1"],
+        #home-page .home-frames.hf-shuffling .home-frame[data-frame="2"] {
+            left: 18% !important;
+            top: 8px !important;
+            transform: rotate(0deg) scale(0.8) !important;
+        }
+        @media (max-width: 400px) {
+            #home-page .home-frames { min-height: 104px !important; }
+            #home-page .home-frame { width: 60% !important; max-width: 82px !important; min-width: 46px !important; }
+            #home-page .home-frame[data-frame="0"] { left: 0% !important;  top: 7px !important; }
+            #home-page .home-frame[data-frame="1"] { left: 20% !important; top: 0px !important; }
+            #home-page .home-frame[data-frame="2"] { left: 40% !important; top: 9px !important; }
+        }
+        @media (max-width: 360px) {
+            #home-page .home-frames { min-height: 96px !important; }
+            #home-page .home-frame { width: 58% !important; max-width: 74px !important; min-width: 42px !important; }
+        }
+
+        /* ---------- v13 · 朋友圈：双方头像居中 + QQ 动态发布条 ---------- */
+        #moments-modal .mp-couple-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 18px 14px 14px;
+            background: linear-gradient(160deg, rgba(165, 134, 214, 0.13), rgba(165, 134, 214, 0.02));
+            border-bottom: 1px solid var(--border-color);
+        }
+        #moments-modal .mp-couple-avatars { display: flex; align-items: center; justify-content: center; gap: 12px; }
+        #moments-modal .mp-couple-av {
+            position: relative;
+            width: 64px; height: 64px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex: 0 0 auto;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--secondary-bg);
+            color: var(--text-secondary);
+            font-size: 24px;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 4px 14px rgba(110, 90, 160, 0.22);
+        }
+        #moments-modal .mp-couple-av > img:not(.avatar-frame) { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #moments-modal .mp-couple-av .avatar-frame { position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none; }
+        #moments-modal .mp-couple-av > i { font-size: 26px; }
+        #moments-modal .mp-couple-heart {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 50%;
+            background: rgba(255, 255, 255, 0.9);
+            color: #c98db4; font-size: 11px;
+            box-shadow: 0 2px 8px rgba(120, 90, 150, 0.18);
+        }
+        #moments-modal .mp-couple-names {
+            display: flex; align-items: center; gap: 7px;
+            font-size: 12px; font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: 0.5px;
+        }
+        #moments-modal .mp-couple-names i { color: #c98db4; font-size: 9px; }
+        #moments-modal .mp-sigline { padding: 2px 14px 0 !important; justify-content: center !important; font-size: 11px !important; }
+        #moments-modal .mp-sigline #moments-signature-text { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        #moments-modal .mp-publish-bar {
+            display: flex; align-items: center; gap: 9px;
+            margin: 12px 14px 10px;
+            padding: 9px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            background: var(--secondary-bg);
+            cursor: pointer;
+            transition: box-shadow 0.18s, transform 0.18s;
+        }
+        #moments-modal .mp-publish-bar:active { transform: scale(0.99); }
+        #moments-modal .mp-pb-av {
+            width: 36px; height: 36px; flex: 0 0 auto;
+            border-radius: 50%; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--primary-bg); color: var(--text-secondary); font-size: 17px;
+            border: 1px solid var(--border-color);
+        }
+        #moments-modal .mp-pb-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #moments-modal .mp-pb-main {
+            flex: 1 1 0; min-width: 0; height: 36px;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 0 13px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            background: var(--primary-bg);
+            color: var(--text-secondary);
+            font-size: 12.5px;
+            font-family: var(--font-family);
+            text-align: left;
+        }
+        #moments-modal .mp-pb-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #moments-modal .mp-pb-main i { color: var(--home-icon, #a586d6); font-size: 12px; }
+        #moments-modal .mp-pb-camera {
+            width: 36px; height: 36px; flex: 0 0 auto;
+            display: flex; align-items: center; justify-content: center;
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            background: var(--primary-bg);
+            color: var(--home-icon, #a586d6);
+            font-size: 15px;
+            cursor: pointer;
+        }
+        #moments-modal .mp-pb-camera:active { transform: scale(0.92); }
+        #moments-modal .moments-composer { margin: 0 14px 10px; }
+
+        /* ---------- v13 · 朋友圈：双方可回复评论 / 点赞 ---------- */
+        .moment-comment { cursor: pointer; }
+        .moment-comment:hover .mc-name { text-decoration: underline; }
+        .moment-comment .mc-text { white-space: pre-wrap; word-break: break-word; }
+        .mc-reply { margin: 0 4px; font-size: 11px; color: var(--text-secondary); }
+        .mc-reply b { color: var(--accent-color); font-weight: 600; }
+        .moment-reply-chip {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 5px 9px;
+            border-radius: 10px;
+            background: rgba(165, 134, 214, 0.10);
+            color: var(--text-secondary);
+            font-size: 11px;
+        }
+        .moment-reply-chip b { color: var(--home-icon, #a586d6); }
+        .moment-reply-chip button {
+            border: none; background: transparent; cursor: pointer;
+            color: var(--text-secondary); font-size: 12px; padding: 0 2px;
+        }
+        .moment-act-partner { color: var(--home-icon, #a586d6); }
+        .moment-act-partner i { color: var(--home-icon, #a586d6); }
+
+        /* ---------- v13 · 经期：自主选日期结束 ---------- */
+        .period-date-row {
+            margin: 10px 0 12px;
+            padding: 11px 12px;
+            border: 1px dashed rgba(165, 134, 214, 0.5);
+            border-radius: 12px;
+            background: rgba(165, 134, 214, 0.05);
+        }
+        .period-date-title {
+            font-size: 12px; font-weight: 600;
+            color: var(--home-icon, #a586d6);
+            margin-bottom: 8px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .period-date-controls { display: flex; align-items: center; gap: 8px; }
+        .period-date-controls input[type="date"] {
+            flex: 1 1 0; min-width: 0;
+            padding: 7px 9px;
+            border: 1px solid var(--border-color);
+            border-radius: 9px;
+            background: var(--primary-bg);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-family: var(--font-family);
+            outline: none;
+        }
+        .period-date-controls input[type="date"]:focus { border-color: var(--home-icon, #a586d6); }
+        .period-date-controls .modal-btn { flex: 0 0 auto; padding: 7px 12px; font-size: 11.5px; white-space: nowrap; }
+        .period-date-hint { margin-top: 7px; font-size: 10.5px; line-height: 1.5; color: var(--text-secondary); }
+        .pi-edit {
+            flex: 0 0 auto;
+            border: 1px solid var(--border-color);
+            background: var(--secondary-bg);
+            color: var(--home-icon, #a586d6);
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 10px;
+            font-family: var(--font-family);
+            cursor: pointer;
+        }
+        .pi-edit:active { transform: scale(0.94); }
+
+        /* ---------- v13 · 聊天未读红点（支持数字角标） ---------- */
+        #home-page #chat-unread-dot.has-count {
+            width: auto;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            top: 7px;
+            right: 9px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        /* ---------- v13 · 后台新消息：类微信消息弹窗 ---------- */
+        .mpop-banner {
+            position: fixed;
+            left: 50%;
+            width: min(360px, calc(100vw - 24px));
+            min-height: 68px;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 10px 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(120, 110, 150, 0.18);
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 12px 36px rgba(30, 25, 60, 0.24);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #2b3040;
+            font-family: var(--font-family, -apple-system, sans-serif);
+            cursor: pointer;
+            z-index: 12000;
+            transform: translateX(-50%);
+            animation: mpopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        [data-theme="dark"] .mpop-banner {
+            background: rgba(42, 42, 56, 0.97);
+            color: #f2f2f7;
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+        @keyframes mpopIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(0.96); }
+            to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+        }
+        .mpop-banner.mpop-hiding { animation: mpopOut 0.24s ease forwards; }
+        @keyframes mpopOut {
+            to { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.96); }
+        }
+        .mpop-av {
+            width: 42px; height: 42px; flex: 0 0 auto;
+            border-radius: 12px; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(165, 134, 214, 0.16);
+            color: var(--home-icon, #a586d6);
+            font-size: 30px;
+        }
+        .mpop-av-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .mpop-body { flex: 1 1 0; min-width: 0; }
+        .mpop-line1 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .mpop-name { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mpop-time { flex: 0 0 auto; font-size: 10px; color: #9aa1b5; }
+        .mpop-text {
+            margin-top: 3px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
+        .mpop-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+        .mpop-badge {
+            min-width: 16px; height: 16px; padding: 0 4px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 999px;
+            background: #fa5151; color: #ffffff;
+            font-size: 10px; font-weight: 700;
+        }
+        .mpop-close {
+            border: none; background: transparent; cursor: pointer;
+            color: #9aa1b5; font-size: 12px; padding: 0 2px;
+        }
+        @media (max-width: 360px) {
+            .mpop-banner { gap: 9px; padding: 9px 10px; }
+            .mpop-av { width: 38px; height: 38px; }
+        }
