@@ -14179,3 +14179,121 @@
         }
         .pi-open:active { transform: scale(0.94); }
 
+        /* ================================================================
+           v15 样式：全场景消息弹窗 + 上滑划走 / 聊天键盘保持 /
+                     摸鱼导出按钮 / 朋友圈评论冒号 / 经期预测浅绿
+           放在文件末尾，统一用 !important 覆盖历史层叠规则与各 media
+           ================================================================ */
+
+        /* ---------- 1. 消息弹窗：任何界面置顶 + 上滑划走 ---------- */
+        .mpop-banner {
+            z-index: 1000000 !important;
+            touch-action: none !important;
+            -webkit-user-select: none !important;
+            user-select: none !important;
+        }
+        .mpop-banner.mpop-dragging {
+            animation: none !important;
+            transition: none !important;
+            will-change: transform, opacity;
+        }
+        .mpop-banner.mpop-snapback {
+            animation: none !important;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease !important;
+        }
+        .mpop-banner.mpop-swiped {
+            animation: none !important;
+            transition: transform 0.24s ease-out, opacity 0.24s ease-out !important;
+            pointer-events: none !important;
+        }
+        .mpop-swipe-tip {
+            position: absolute;
+            left: 50%;
+            bottom: -13px;
+            transform: translateX(-50%);
+            font-size: 9px;
+            line-height: 1;
+            letter-spacing: 1px;
+            color: rgba(120, 110, 150, 0.78);
+            background: rgba(255, 255, 255, 0.94);
+            padding: 2px 7px;
+            border-radius: 999px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease;
+            white-space: nowrap;
+        }
+        [data-theme="dark"] .mpop-swipe-tip {
+            background: rgba(42, 42, 56, 0.94);
+            color: rgba(230, 230, 245, 0.78);
+        }
+        .mpop-banner.mpop-dragging .mpop-swipe-tip { opacity: 1; }
+
+        /* ---------- 2. 聊天输入栏「收起键盘」按钮 ---------- */
+        .hide-keyboard-btn {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary) !important;
+            font-size: 13px !important;
+        }
+        .hide-keyboard-btn:active { transform: scale(0.9); }
+
+        /* ---------- 3. 字卡库「导出内容」文字按钮 ---------- */
+        .toolbar-text-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 30px;
+            padding: 0 11px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            background: var(--secondary-bg);
+            color: var(--accent-color);
+            font-size: 11.5px;
+            font-weight: 700;
+            font-family: var(--font-family);
+            cursor: pointer;
+            white-space: nowrap;
+            flex: 0 0 auto;
+        }
+        .toolbar-text-btn svg { width: 14px; height: 14px; }
+        .toolbar-text-btn:active { transform: scale(0.95); }
+
+        /* ---------- 4. 朋友圈评论：名字后空格改冒号 ---------- */
+        .moment-comment .mc-name { margin-right: 0 !important; }
+        .moment-comment .mc-colon {
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-right: 1px;
+        }
+        .moment-comment .mc-img {
+            display: inline-block !important;
+            vertical-align: middle;
+            margin: 0 0 0 2px !important;
+            max-width: 64px;
+        }
+        .mc-reply { margin: 0 3px 0 4px !important; }
+
+        /* ---------- 5. 经期预测记录：浅绿色（与正式粉色区分） ---------- */
+        .pcal-cell.pcal-predict:not(.pcal-sel):not(.pcal-sel-start) {
+            background: rgba(134, 199, 146, 0.28) !important;
+            color: #3f8f62 !important;
+            border: 1px dashed rgba(90, 168, 116, 0.68) !important;
+        }
+        .pcal-cell.pcal-recorded:not(.pcal-sel):not(.pcal-sel-start) {
+            background: rgba(224, 122, 154, 0.22) !important;
+            color: #c2547c !important;
+        }
+        .pcal-dot-predict {
+            background: rgba(134, 199, 146, 0.32) !important;
+            border: 1px dashed rgba(90, 168, 116, 0.8) !important;
+        }
+        /* 选中态保持最高优先级 */
+        .pcal-cell.pcal-sel-start,
+        .pcal-cell.pcal-sel {
+            background: #e05a9a !important;
+            color: #ffffff !important;
+            border: 2px solid #c2547c !important;
+        }
+

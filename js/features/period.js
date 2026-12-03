@@ -223,6 +223,14 @@ function renderPeriodPredict() {
             <div class="pp-cell"><div class="pp-label">下次结束</div><div class="pp-value" style="color:var(--text-secondary);">–</div><div class="pp-sub"></div></div>`;
         return;
     }
+    // v15：一旦我方开始本次正式记录，预测记录（含预测卡片）隐藏
+    if (periodCurrentStarted(pred)) {
+        box.innerHTML = `
+            <div class="pp-cell"><div class="pp-label">本次记录</div><div class="pp-value" style="color:#e05a9a;">已开始</div><div class="pp-sub">正式记录中</div></div>
+            <div class="pp-cell"><div class="pp-label">预测记录</div><div class="pp-value" style="color:var(--text-secondary);">已隐藏</div><div class="pp-sub">本次开始后不显示</div></div>
+            <div class="pp-cell"><div class="pp-label">周期</div><div class="pp-value">${pred.cycle} 天</div><div class="pp-sub">平均经期约 ${pred.duration} 天</div></div>`;
+        return;
+    }
     const days = daysUntilNextStart(pred);
     const sub = days === null ? '' :
         (days > 1 ? `还有 ${days} 天` : days === 1 ? '就在明天' : days === 0 ? '今天' : `已过 ${-days} 天`);
@@ -286,6 +294,18 @@ function focusPeriodEndDate(idx) {
 }
 
 /* ---------------- 日历视图 ---------------- */
+/* v15：本次正式经期是否已开始（进行中 / 最近一次开始就在本次经期天数内）。
+   一旦开始，日历上的浅绿色预测记录消失，只保留正式记录。 */
+function periodCurrentStarted(pred) {
+    if (!pred || !periodData.records.length) return false;
+    const sorted = [...periodData.records].sort((a, b) => a.start.localeCompare(b.start));
+    const latest = sorted[sorted.length - 1];
+    if (!latest) return false;
+    if (!latest.end) return true;                       // 进行中：本次正式记录已开始
+    const d = diffDays(latest.start, todayISO());
+    return d >= 0 && d <= pred.duration + 3;            // 刚开始几天内也算本次已开始
+}
+
 function periodRangeSet(pred) {
     // 汇总所有需要标注的日期段 {start,end,kind}
     const ranges = [];
@@ -294,11 +314,8 @@ function periodRangeSet(pred) {
         else ranges.push({ start: r.start, end: r.start, kind: 'recorded' });
     });
     const p = pred;
-    if (p) {
-        const lastRec = periodData.records.find(r => r.start === p.lastStart);
-        if (lastRec && !lastRec.end && todayISO() <= p.thisEnd) {
-            ranges.push({ start: p.lastStart, end: p.thisEnd, kind: 'predict-current' });
-        }
+    // v15：预测段仅在「尚未开始本次正式记录」时出现；开始后整段消失
+    if (p && !periodCurrentStarted(p)) {
         ranges.push({ start: p.nextStart, end: p.nextEnd, kind: 'predict-next' });
     }
     return ranges;

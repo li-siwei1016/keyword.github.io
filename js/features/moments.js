@@ -181,7 +181,7 @@ function renderMomentsFeed() {
                 ? `<span class="mc-reply">回复 <b>${replyName}</b></span>`
                 : '';
             return `<div class="moment-comment" data-act="reply-comment" data-comment="${mEsc(c.id)}" title="点击回复这条评论">
-                <span class="mc-name">${mEsc(momentName(c.by))}</span>${replyLabel}${c.text ? '<span class="mc-text">' + mEsc(c.text) + '</span>' : ''}
+                <span class="mc-name">${mEsc(momentName(c.by))}</span>${replyLabel}<span class="mc-colon">：</span>${c.text ? '<span class="mc-text">' + mEsc(c.text) + '</span>' : ''}
                 ${c.image ? `<img class="mc-img" src="${mEsc(c.image)}" alt="表情" data-act="view-image" data-src="${mEsc(c.image)}">` : ''}
             </div>`;
         }).join('');
@@ -280,7 +280,8 @@ function addMomentComment(postId, by, text, image, replyTo) {
 function partnerReplyToComment(postId, targetCommentId) {
     const textPool = getMomentReplyPool();
     const stickers = getPartnerStickerPool();
-    const rounds = Math.random() < 0.68 ? 1 : 2;
+    // v15：每次只回复一条评论
+    const rounds = 1;
     const base = ((typeof settings !== 'undefined' && Number(settings.momentReplyDelay)) || 30) * 1000;
 
     for (let i = 0; i < rounds; i++) {
@@ -310,6 +311,23 @@ function partnerReplyToComment(postId, targetCommentId) {
             if (!text && !image) text = pickRandom(PARTNER_MOMENT_LINES) || '看到啦';
 
             addMomentComment(postId, 'partner', text, image, replyTo);
+
+            // v15：梦角每次回复后，在主页面（任何界面）弹出类微信消息提醒横幅
+            try {
+                if (typeof window.showPartnerNotice === 'function') {
+                    window.showPartnerNotice(
+                        momentName('partner'),
+                        (text || '[表情]') + '（回复了你的评论）',
+                        () => {
+                            try {
+                                if (typeof window.openMomentsPanel === 'function') window.openMomentsPanel();
+                                else { const t = document.getElementById('home-tile-moments'); if (t) t.click(); }
+                            } catch (e) { const t2 = document.getElementById('home-tile-moments'); if (t2) t2.click(); }
+                        }
+                    );
+                }
+            } catch (e) {}
+
             if (Math.random() < 0.35) {
                 const p = momentsData.find(p2 => String(p2.id) === String(postId));
                 if (p && !p.likes.some(l => l.by === 'partner')) {

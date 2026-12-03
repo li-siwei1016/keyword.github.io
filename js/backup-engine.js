@@ -191,6 +191,8 @@
 
     function shouldSkipKeyGroupChat(key, flags) {
         if (!key) return true;
+        // v15：数据管理的「全量备份」传 inclAll，任何键都不排除（含公告背景图）
+        if (flags && flags.inclAll) return false;
         if (key.startsWith('annHeaderBg_')) return true;
         if (key.indexOf('dg_header_bg') !== -1 || key.indexOf('dg_overlay_bg') !== -1) return true;
         var patterns = buildModuleSkipPatterns(flags || {});
@@ -448,14 +450,22 @@
         return false;
     }
 
+    // v15：支持 catchAll 分类 —— 勾选后补齐「未被其它任何分类覆盖」的键，
+    // 保证全量备份里那些新模块（摸鱼/朋友圈/日记/备忘/经期/占卜/拍立得/TA的生活等）能恢复回来
     function filterLfByCategories(lf, selectedIds, categories) {
         if (!selectedIds || !selectedIds.length) return {};
         var selected = categories.filter(function (c) { return selectedIds.indexOf(c.id) !== -1; });
+        var catchOn = selected.some(function (c) { return !!c.catchAll; });
+        var allNeedles = [];
+        categories.forEach(function (c) {
+            if (c.indexedDBNeedles) allNeedles = allNeedles.concat(c.indexedDBNeedles);
+        });
         var out = {};
         for (var k in lf) {
             if (!Object.prototype.hasOwnProperty.call(lf, k)) continue;
-            var ok = selected.some(function (c) { return matchAnyNeedles(k, c.indexedDBNeedles); });
-            if (ok) out[k] = lf[k];
+            var matchedSelected = selected.some(function (c) { return matchAnyNeedles(k, c.indexedDBNeedles); });
+            var matchedAny = allNeedles.some(function (n) { return k.indexOf(n) !== -1; });
+            if (matchedSelected || (catchOn && !matchedAny)) out[k] = lf[k];
         }
         return out;
     }
@@ -463,11 +473,13 @@
     function filterLsByCategories(ls, selectedIds, categories) {
         if (!selectedIds || !selectedIds.length) return {};
         var selected = categories.filter(function (c) { return selectedIds.indexOf(c.id) !== -1; });
+        var catchOn = selected.some(function (c) { return !!c.catchAll; });
         var out = {};
         for (var k in ls) {
             if (!Object.prototype.hasOwnProperty.call(ls, k)) continue;
-            var ok = selected.some(function (c) { return matchLsKey(k, c); });
-            if (ok) out[k] = ls[k];
+            var matchedSelected = selected.some(function (c) { return matchLsKey(k, c); });
+            var matchedAny = categories.some(function (c) { return matchLsKey(k, c); });
+            if (matchedSelected || (catchOn && !matchedAny)) out[k] = ls[k];
         }
         return out;
     }
@@ -566,6 +578,8 @@
         getLfSource: getLfSource,
         isFullBackupShape: isFullBackupShape,
         shouldSkipKeyGroupChat: shouldSkipKeyGroupChat,
-        buildModuleSkipPatterns: buildModuleSkipPatterns
+        buildModuleSkipPatterns: buildModuleSkipPatterns,
+        filterLfByCategories: filterLfByCategories,
+        filterLsByCategories: filterLsByCategories
     };
 })(typeof window !== 'undefined' ? window : this);

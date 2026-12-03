@@ -57,7 +57,7 @@
         +   '<div class="dm-row-card">'
         +     '<div class="dm-row-item">'
         +       '<div class="dm-row-icon amber"><i class="fas fa-bell"></i></div>'
-        +       '<div class="dm-row-info"><div class="dm-row-title">后台消息推送</div><div class="dm-row-desc" id="notif-status-text">收到新消息时弹出提醒</div></div>'
+        +       '<div class="dm-row-info"><div class="dm-row-title">消息提醒推送</div><div class="dm-row-desc" id="notif-status-text">任何界面弹横幅 · 退出页面后系统通知</div></div>'
         +       '<label class="dm-toggle-pill"><input type="checkbox" id="notif-permission-toggle" onchange="handleNotifToggle(this)"><span class="dm-toggle-slider"></span></label>'
         +     '</div>'
         +     '<div class="dm-row-item" id="replay-tutorial-btn-row" style="cursor:pointer">'
@@ -537,16 +537,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
 window._sendPartnerNotification = function(title, body) {
     try {
-        if (localStorage.getItem('notifEnabled') !== '1') return;
+        // v15：默认开启，只有在设置里明确关闭（'0'）才停用
+        if (localStorage.getItem('notifEnabled') === '0') return;
         if (!('Notification' in window)) return;
         if (Notification.permission !== 'granted') return;
         if (!document.hidden) return;
-        new Notification(title || '传讯', {
+        // 与 message-popup.js 共享去重，避免同一条消息弹两次系统通知
+        var key = String(title || '') + '|' + String(body || '');
+        var now = Date.now();
+        if (window.__lastSystemNotif && window.__lastSystemNotif.key === key &&
+            now - window.__lastSystemNotif.at < 1500) return;
+        window.__lastSystemNotif = { key: key, at: now };
+        var n = new Notification(title || '传讯', {
             body: body || '对方发来了消息',
             icon: (document.querySelector('#partner-avatar img') || {}).src,
-            tag: 'partner-msg',
+            tag: 'partner-msg-' + now,
             renotify: true
         });
+        n.onclick = function () { try { window.focus(); } catch (e) {} try { n.close(); } catch (e) {} };
     } catch(e) {}
 };
 
@@ -560,7 +568,7 @@ window.handleNotifToggle = function(checkbox) {
     if (checkbox.checked) {
         Notification.requestPermission().then(function(perm) {
             if (perm === 'granted') {
-                if (statusEl) statusEl.textContent = '✅ 已开启 — 当页面在后台时，收到消息会弹出系统通知';
+                if (statusEl) statusEl.textContent = '✅ 已开启 — 任何界面弹消息横幅，退出页面后发系统通知';
                 localStorage.setItem('notifEnabled', '1');
                 try { new Notification('传讯通知已开启 ✨', { body: '你现在可以在后台收到消息提醒了', tag: 'notif-test' }); } catch(e) {}
             } else if (perm === 'denied') {
@@ -578,7 +586,7 @@ window.handleNotifToggle = function(checkbox) {
             localStorage.setItem('notifEnabled', '0');
         });
     } else {
-        if (statusEl) statusEl.textContent = '已关闭 — 后台将不再弹出消息提醒';
+        if (statusEl) statusEl.textContent = '已关闭 — 不再发送后台系统通知（应用内横幅仍会显示）';
         localStorage.setItem('notifEnabled', '0');
     }
 };
@@ -592,10 +600,10 @@ document.addEventListener('DOMContentLoaded', function() {
     toggle.checked = enabled && granted;
     if (!statusEl) return;
     if (toggle.checked) {
-        statusEl.textContent = '✅ 已开启 — 当页面在后台时，收到消息会弹出系统通知';
+        statusEl.textContent = '✅ 已开启 — 任何界面弹消息横幅，退出页面后发系统通知';
     } else if ('Notification' in window && Notification.permission === 'denied') {
         statusEl.textContent = '❌ 通知权限已被浏览器屏蔽，请自行搜索如何开启';
     } else {
-        statusEl.textContent = '关闭状态 — 开启后可在后台接收消息提醒';
+        statusEl.textContent = '未开启 — 开启后退出页面也能收到系统通知';
     }
 });

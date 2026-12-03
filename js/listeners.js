@@ -17,10 +17,112 @@ function setupEventListeners() {
         initThemeSchemes();
         
         initComboMenu(); 
+        initChatKeyboardKeepAlive();
         
     } catch (e) {
         console.error("事件绑定过程中发生错误:", e);
     }
+}
+
+/* ------------------------------------------------------------------
+   v15：聊天键盘保持
+   · 点击输入框弹起键盘后，点「发送」或点击空白处都不会自动收起
+   · 只有点击输入栏里的「收起键盘」按钮才主动收起
+   ------------------------------------------------------------------ */
+let _chatKeyboardKeepAlive = false;
+let _chatKeyboardAllowBlur = false;
+
+function _chatOccluded() {
+    try { if (window.isHomeOpen && window.isHomeOpen()) return true; } catch (e) {}
+    try {
+        const mm = document.getElementById('moments-modal');
+        if (mm && getComputedStyle(mm).display !== 'none') return true;
+    } catch (e) {}
+    try {
+        return Array.prototype.some.call(document.querySelectorAll('.modal'), function (m) {
+            return getComputedStyle(m).display !== 'none' && getComputedStyle(m).visibility !== 'hidden';
+        });
+    } catch (e) { return false; }
+}
+
+function _chatRefocusInput() {
+    const input = DOMElements.messageInput;
+    if (!input) return;
+    if (!_chatKeyboardKeepAlive || _chatKeyboardAllowBlur || _chatOccluded()) return;
+    if (document.activeElement === input) return;
+    try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} }
+}
+
+function initChatKeyboardKeepAlive() {
+    const input = DOMElements.messageInput;
+    const sendBtn = DOMElements.sendBtn;
+    const hideBtn = document.getElementById('hide-keyboard-btn');
+    if (!input || input.dataset.keyboardKeepAliveBound === '1') return;
+    input.dataset.keyboardKeepAliveBound = '1';
+    // 输入框此时已处于聚焦状态（键盘已弹起）也要进入保持态
+    if (document.activeElement === input) _chatKeyboardKeepAlive = true;
+
+    function isOtherEditable(el) {
+        if (!el || el === input) return false;
+        try {
+            return !!el.closest('input, textarea, select, [contenteditable="true"]');
+        } catch (e) { return false; }
+    }
+
+    // 输入框获得焦点 => 进入「保持键盘」状态
+    input.addEventListener('focus', () => { _chatKeyboardKeepAlive = true; });
+
+    // 失焦守护：非主动收起、且焦点没有去到别的输入区时，立刻抢回
+    input.addEventListener('blur', () => {
+        if (!_chatKeyboardKeepAlive || _chatKeyboardAllowBlur) return;
+        if (isOtherEditable(document.activeElement)) return;
+        if (_chatOccluded()) { _chatKeyboardKeepAlive = false; return; }
+        setTimeout(_chatRefocusInput, 0);
+    });
+
+    // 用户点输入框（触摸/鼠标）必定进入保持态，避免「focus 事件未再派发」时失效
+    function onInputPointer(e) {
+        if (e.target === input || (input.contains && input.contains(e.target))) {
+            _chatKeyboardKeepAlive = true;
+        }
+    }
+    document.addEventListener('pointerdown', onInputPointer, true);
+    document.addEventListener('mousedown', onInputPointer, true);
+
+    // 捕获阶段：阻止按钮 / 空白区域把焦点从输入框移走（click 仍正常触发）
+    document.addEventListener('mousedown', (e) => {
+        if (!_chatKeyboardKeepAlive || document.activeElement !== input) return;
+        if (e.target.closest && e.target.closest('#hide-keyboard-btn')) return;
+        if (_chatOccluded()) { _chatKeyboardKeepAlive = false; return; }
+        if (isOtherEditable(e.target)) return;
+        if (e.preventDefault) e.preventDefault();
+    }, true);
+
+    // 触摸端兜底：不 preventDefault（保证合成 click 正常），touchend 后异步补回焦点
+    document.addEventListener('touchend', () => {
+        if (!_chatKeyboardKeepAlive || _chatKeyboardAllowBlur) return;
+        if (_chatOccluded()) { _chatKeyboardKeepAlive = false; return; }
+        setTimeout(_chatRefocusInput, 0);
+    }, true);
+
+    // 点发送之后同步把焦点还给输入框
+    if (sendBtn) {
+        sendBtn.addEventListener('click', () => { setTimeout(_chatRefocusInput, 0); });
+    }
+    // 回车发送（keydown 不走 click）也保持焦点：本来就没有 blur，无需额外处理
+
+    // 唯一的主动收起入口
+    if (hideBtn) {
+        hideBtn.addEventListener('click', () => {
+            _chatKeyboardKeepAlive = false;
+            _chatKeyboardAllowBlur = true;
+            try { input.blur(); } catch (e) {}
+            setTimeout(() => { _chatKeyboardAllowBlur = false; }, 250);
+        });
+    }
+
+    window._isChatKeyboardAlive = () => _chatKeyboardKeepAlive;
+    window._hideChatKeyboard = () => { if (hideBtn) hideBtn.click(); };
 }
 
 /* 长按消息（450ms）显示「回复 / 收藏 / 删除」操作条，点击空白处或滚动时收起 */

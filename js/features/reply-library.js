@@ -440,6 +440,10 @@ function _renderModernToolbar() {
             <button class="toolbar-icon-btn" id="tb-dedup-btn" title="一键去重">
                 ${ICONS.dedup}
             </button>
+            ${currentMajorTab === 'slacking' ? `
+            <button class="toolbar-text-btn" id="tb-export-slacking-btn" title="导出摸鱼管理全部内容">
+                ${ICONS.export} <span>导出内容</span>
+            </button>` : ''}
             <div style="flex:1;"></div>
             ${canBatch ? `
             <button class="toolbar-icon-btn ${_batchModeActive ? 'active' : ''}" id="tb-batch-btn" title="${_batchModeActive ? '退出批量' : '批量管理'}">
@@ -515,6 +519,7 @@ function _renderModernToolbar() {
     toolbar.querySelector('#tb-dedup-btn')?.addEventListener('click', _runDedup);
     toolbar.querySelector('#tb-import-btn')?.addEventListener('click', () => document.getElementById('import-replies-input')?.click());
     toolbar.querySelector('#tb-export-btn')?.addEventListener('click', _showExportUI);
+    toolbar.querySelector('#tb-export-slacking-btn')?.addEventListener('click', _exportSlackingContent);
 
     toolbar.querySelectorAll('.gfp-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1539,6 +1544,11 @@ function _showExportUI() {
     const _annTextCount = (_annCustomData.titles || []).length + (_annCustomData.notes || []).length;
     const _annPoolCount = _annStatusPool.length;
     const _annTotalCount = _annTextCount + _annPoolCount;
+    // v15：摸鱼管理内容
+    let _slkLog = [];
+    try { if (typeof window.getSlackingLog === 'function') _slkLog = window.getSlackingLog() || []; } catch (e) {}
+    const _slkPlaces = (typeof slackingPlaces !== 'undefined' && Array.isArray(slackingPlaces)) ? slackingPlaces : [];
+    const _slkActs   = (typeof slackingActs   !== 'undefined' && Array.isArray(slackingActs))   ? slackingActs   : [];
 
     const modules = [
         { id: '_re_replies',  icon: ICONS.comment,   label: '主字卡',        count: customReplies.length,                     key: 'customReplies' },
@@ -1552,29 +1562,44 @@ function _showExportUI() {
         { id: '_re_groups',   icon: ICONS.folderBig, label: '字卡分组',      count: (customReplyGroups||[]).length,            key: 'customReplyGroups',  extra: true },
         { id: '_re_pokg',     icon: ICONS.folderBig, label: '拍一拍分组',    count: (window.customPokeGroups||[]).length,     key: 'customPokeGroups',   extra: true },
         { id: '_re_statg',    icon: ICONS.folderBig, label: '对方状态分组',  count: (window.customStatusGroups||[]).length,   key: 'customStatusGroups', extra: true },
+        { id: '_re_slk_places', icon: ICONS.folderBig, label: '摸鱼 · 工作地点', count: _slkPlaces.length,                    key: 'slackingPlaces' },
+        { id: '_re_slk_acts',   icon: ICONS.folderBig, label: '摸鱼 · 摸鱼活动', count: _slkActs.length,                      key: 'slackingActs' },
+        { id: '_re_slk_log',    icon: ICONS.comment,   label: '摸鱼小记记录',    count: _slkLog.length,                       key: 'slackingLog' },
+        { id: '_re_slk_pg',     icon: ICONS.folderBig, label: '摸鱼 · 地点分组', count: (window.slackingPlaceGroups||[]).length, key: 'slackingPlaceGroups', extra: true },
+        { id: '_re_slk_ag',     icon: ICONS.folderBig, label: '摸鱼 · 活动分组', count: (window.slackingActGroups||[]).length,  key: 'slackingActGroups',  extra: true },
     ];
 
     // 检测当前 tab 决定哪个分组有「按分组导出」选项
     const replyGroupsExist  = customReplyGroups        && customReplyGroups.length > 0;
     const pokeGroupsExist   = window.customPokeGroups  && window.customPokeGroups.length > 0;
     const statusGroupsExist = window.customStatusGroups && window.customStatusGroups.length > 0;
+    const slkPlaceGroupsExist = window.slackingPlaceGroups && window.slackingPlaceGroups.length > 0;
+    const slkActGroupsExist   = window.slackingActGroups   && window.slackingActGroups.length > 0;
     const onAnnTab          = currentMajorTab === 'announcement';
-    const anyGroupExists    = replyGroupsExist || pokeGroupsExist || statusGroupsExist || onAnnTab;
+    const anyGroupExists    = replyGroupsExist || pokeGroupsExist || statusGroupsExist ||
+                              slkPlaceGroupsExist || slkActGroupsExist || onAnnTab;
 
     // 根据当前 tab 决定「按分组导出」对应哪个类型
-    const onPokeTab   = currentSubTab === 'pokes';
-    const onStatusTab = currentSubTab === 'statuses';
+    const onPokeTab      = currentSubTab === 'pokes';
+    const onStatusTab    = currentSubTab === 'statuses';
+    const onSlkPlacesTab = currentSubTab === 'slkPlaces';
+    const onSlkActsTab   = currentSubTab === 'slkActs';
     let groupExportType = null;
-    if (onAnnTab)                          groupExportType = 'announcement';
-    if (onPokeTab   && pokeGroupsExist)    groupExportType = 'pokes';
-    if (onStatusTab && statusGroupsExist)  groupExportType = 'statuses';
-    // 只有在字卡 tab（非拍一拍/状态/公告 tab）时才 fallback 到字卡分组
-    if (!groupExportType && !onPokeTab && !onStatusTab && !onAnnTab && replyGroupsExist) groupExportType = 'replies';
+    if (onAnnTab)                                groupExportType = 'announcement';
+    if (onPokeTab      && pokeGroupsExist)        groupExportType = 'pokes';
+    if (onStatusTab    && statusGroupsExist)      groupExportType = 'statuses';
+    if (onSlkPlacesTab && slkPlaceGroupsExist)    groupExportType = 'slkPlaces';
+    if (onSlkActsTab   && slkActGroupsExist)      groupExportType = 'slkActs';
+    // 只有在字卡 tab（非其它分组 tab）时才 fallback 到字卡分组
+    if (!groupExportType && !onPokeTab && !onStatusTab && !onAnnTab &&
+        !onSlkPlacesTab && !onSlkActsTab && replyGroupsExist) groupExportType = 'replies';
 
     const groupDescMap = {
         replies:      '仅导出指定分组的字卡内容',
         pokes:        '仅导出指定分组的拍一拍内容',
         statuses:     '仅导出指定分组的对方状态内容',
+        slkPlaces:    '仅导出指定分组的工作地点',
+        slkActs:      '仅导出指定分组的摸鱼活动',
         announcement: '选择要导出的公告内容模块',
     };
 
@@ -1658,6 +1683,25 @@ function _showExportUI() {
     });
 }
 
+/* v15：摸鱼管理 —— 一键导出全部内容（字卡 / 分组 / 小记 / 当前状态） */
+function _exportSlackingContent() {
+    let log = [];
+    try { if (typeof window.getSlackingLog === 'function') log = window.getSlackingLog() || []; } catch (e) {}
+    const payload = {
+        exportDate: new Date().toISOString(),
+        modules: ['slacking'],
+        slackingPlaces: (typeof slackingPlaces !== 'undefined' && Array.isArray(slackingPlaces)) ? slackingPlaces.slice() : [],
+        slackingActs:   (typeof slackingActs   !== 'undefined' && Array.isArray(slackingActs))   ? slackingActs.slice()   : [],
+        slackingPlaceGroups: Array.isArray(window.slackingPlaceGroups) ? window.slackingPlaceGroups.slice() : [],
+        slackingActGroups:   Array.isArray(window.slackingActGroups)   ? window.slackingActGroups.slice()   : [],
+        slackingLog: log,
+        slackingState: (typeof slackingState !== 'undefined' && slackingState) ? JSON.parse(JSON.stringify(slackingState)) : null
+    };
+    const fileName = `slacking-content-${new Date().toISOString().slice(0, 10)}.json`;
+    exportDataToMobileOrPC(JSON.stringify(payload, null, 2), fileName);
+    showNotification('✓ 摸鱼管理内容已导出', 'success');
+}
+
 function _doExport(selectedModules) {
     const libraryData = { exportDate: new Date().toISOString(), modules: [] };
     selectedModules.forEach(m => {
@@ -1671,6 +1715,28 @@ function _doExport(selectedModules) {
         else if (m.key === 'customReplyGroups')  { libraryData.customReplyGroups  = window.customReplyGroups  || []; libraryData.modules.push('groups'); }
         else if (m.key === 'customPokeGroups')   { libraryData.customPokeGroups   = window.customPokeGroups   || []; libraryData.modules.push('pokeGroups'); }
         else if (m.key === 'customStatusGroups') { libraryData.customStatusGroups = window.customStatusGroups || []; libraryData.modules.push('statusGroups'); }
+        else if (m.key === 'slackingPlaces') {
+            libraryData.slackingPlaces = (typeof slackingPlaces !== 'undefined' && Array.isArray(slackingPlaces)) ? slackingPlaces.slice() : [];
+            libraryData.modules.push('slackingPlaces');
+        }
+        else if (m.key === 'slackingActs') {
+            libraryData.slackingActs = (typeof slackingActs !== 'undefined' && Array.isArray(slackingActs)) ? slackingActs.slice() : [];
+            libraryData.modules.push('slackingActs');
+        }
+        else if (m.key === 'slackingLog') {
+            let log = [];
+            try { if (typeof window.getSlackingLog === 'function') log = window.getSlackingLog() || []; } catch (e) {}
+            libraryData.slackingLog = log;
+            libraryData.modules.push('slackingLog');
+        }
+        else if (m.key === 'slackingPlaceGroups') {
+            libraryData.slackingPlaceGroups = Array.isArray(window.slackingPlaceGroups) ? window.slackingPlaceGroups.slice() : [];
+            libraryData.modules.push('slackingPlaceGroups');
+        }
+        else if (m.key === 'slackingActGroups') {
+            libraryData.slackingActGroups = Array.isArray(window.slackingActGroups) ? window.slackingActGroups.slice() : [];
+            libraryData.modules.push('slackingActGroups');
+        }
         else if (m.key === 'announcementConfig') {
             let _acd = {}; let _asp = [];
             try { _acd = JSON.parse(localStorage.getItem('dg_custom_data') || '{}'); } catch(e) {}
@@ -1685,13 +1751,15 @@ function _doExport(selectedModules) {
 }
 
 function _showGroupExportPicker(type) {
-    // type: 'replies' | 'pokes' | 'statuses'
+    // type: 'replies' | 'pokes' | 'statuses' | 'slkPlaces' | 'slkActs'
     type = type || 'replies';
 
     const cfgMap = {
         replies:  { groups: window.customReplyGroups  || [], items: customReplies,   groupKey: 'customReplyGroups',  itemKey: 'customReplies',  moduleTag: ['replies','groups'],       filePrefix: 'reply-groups',  label: '字卡',    successUnit: '条字卡' },
         pokes:    { groups: window.customPokeGroups   || [], items: customPokes,      groupKey: 'customPokeGroups',   itemKey: 'customPokes',    moduleTag: ['pokes','pokeGroups'],     filePrefix: 'poke-groups',   label: '拍一拍',  successUnit: '条拍一拍' },
         statuses: { groups: window.customStatusGroups || [], items: customStatuses,   groupKey: 'customStatusGroups', itemKey: 'customStatuses', moduleTag: ['statuses','statusGroups'],filePrefix: 'status-groups', label: '对方状态',successUnit: '条状态' },
+        slkPlaces:{ groups: window.slackingPlaceGroups || [], items: (typeof slackingPlaces !== 'undefined' ? slackingPlaces : []), groupKey: 'slackingPlaceGroups', itemKey: 'slackingPlaces', moduleTag: ['slackingPlaces','slackingPlaceGroups'], filePrefix: 'slacking-place-groups', label: '工作地点', successUnit: '条地点' },
+        slkActs:  { groups: window.slackingActGroups   || [], items: (typeof slackingActs   !== 'undefined' ? slackingActs   : []), groupKey: 'slackingActGroups',   itemKey: 'slackingActs',   moduleTag: ['slackingActs','slackingActGroups'],   filePrefix: 'slacking-act-groups',   label: '摸鱼活动', successUnit: '条活动' },
     };
     const cfg = cfgMap[type] || cfgMap.replies;
 
@@ -1858,7 +1926,8 @@ function _normalizeImportData(data) {
     if (!data || typeof data !== 'object') return data;
     const knownKeys = ['customReplies','customPokes','customStatuses','customMottos','customIntros','customEmojis','customKaomoji',
                        'customReplyGroups','customPokeGroups','customStatusGroups','disabledDefaultReplies',
-                       'announcementConfig','announcementText','announcementStatusPool'];
+                       'announcementConfig','announcementText','announcementStatusPool',
+                       'slackingPlaces','slackingActs','slackingLog','slackingState','slackingPlaceGroups','slackingActGroups'];
     const hasNewFormat = knownKeys.some(k => data[k] !== undefined && data[k] !== null);
     if (hasNewFormat) return data;
     if (Array.isArray(data)) {
@@ -1867,10 +1936,60 @@ function _normalizeImportData(data) {
     return data;
 }
 
+/* v15：把「摸鱼管理」导出文件写回存储（导出 → 导入闭环） */
+function _applySlackingImport(data, keys, overwrite) {
+    let added = 0;
+    const want = (k) => keys.indexOf(k) !== -1;
+    const arr = (v) => Array.isArray(v) ? v : [];
+    const cur = (v) => (typeof v !== 'undefined' && Array.isArray(v)) ? v : [];
+    try {
+        if (want('slackingPlaces')) {
+            const inc = arr(data.slackingPlaces);
+            slackingPlaces = overwrite ? inc.slice() : deduplicateContentArray([...cur(slackingPlaces), ...inc]).result;
+            added += inc.length;
+        }
+        if (want('slackingActs')) {
+            const inc = arr(data.slackingActs);
+            slackingActs = overwrite ? inc.slice() : deduplicateContentArray([...cur(slackingActs), ...inc]).result;
+            added += inc.length;
+        }
+        if (want('slackingPlaceGroups')) {
+            const inc = arr(data.slackingPlaceGroups);
+            if (overwrite) window.slackingPlaceGroups = inc.slice();
+            else {
+                if (!Array.isArray(window.slackingPlaceGroups)) window.slackingPlaceGroups = [];
+                inc.forEach(g => { if (!window.slackingPlaceGroups.find(x => x.name === g.name)) window.slackingPlaceGroups.push(g); });
+            }
+        }
+        if (want('slackingActGroups')) {
+            const inc = arr(data.slackingActGroups);
+            if (overwrite) window.slackingActGroups = inc.slice();
+            else {
+                if (!Array.isArray(window.slackingActGroups)) window.slackingActGroups = [];
+                inc.forEach(g => { if (!window.slackingActGroups.find(x => x.name === g.name)) window.slackingActGroups.push(g); });
+            }
+        }
+        try { if (typeof window.slackingSavePools === 'function') window.slackingSavePools(); } catch (e) {}
+        if (typeof localforage !== 'undefined' && typeof getStorageKey === 'function') {
+            if (want('slackingLog')) {
+                const inc = arr(data.slackingLog);
+                let base = [];
+                try { if (typeof window.getSlackingLog === 'function') base = (window.getSlackingLog() || []).slice().reverse(); } catch (e) {}
+                localforage.setItem(getStorageKey('slackingLog'), (overwrite ? inc : [...base, ...inc]).slice(-100));
+            }
+            if (want('slackingState') && data.slackingState) {
+                localforage.setItem(getStorageKey('slackingState'), data.slackingState);
+            }
+        }
+    } catch (err) { console.warn('[reply-library] 摸鱼内容导入失败', err); }
+    return added;
+}
+
 function _showImportUI(data) {
     const knownFields = ['customReplies','customPokes','customStatuses','customMottos','customIntros','customEmojis','customKaomoji',
                          'customReplyGroups','customPokeGroups','customStatusGroups',
-                         'announcementConfig','announcementText','announcementStatusPool'];
+                         'announcementConfig','announcementText','announcementStatusPool',
+                         'slackingPlaces','slackingActs','slackingLog','slackingState','slackingPlaceGroups','slackingActGroups'];
     const hasValid = knownFields.some(f => data[f] !== undefined && data[f] !== null);
     if (!hasValid) { showNotification('无效的字卡备份文件', 'error'); return; }
 
@@ -1898,6 +2017,11 @@ function _showImportUI(data) {
         { id: '_ri_groups',   icon: ICONS.folderBig, label: '字卡分组',      data: data.customReplyGroups,   key: 'customReplyGroups',  extra: true },
         { id: '_ri_pokg',     icon: ICONS.folderBig, label: '拍一拍分组',    data: data.customPokeGroups,    key: 'customPokeGroups',   extra: true },
         { id: '_ri_statg',    icon: ICONS.folderBig, label: '对方状态分组',  data: data.customStatusGroups,  key: 'customStatusGroups', extra: true },
+        { id: '_ri_slk_places', icon: ICONS.folderBig, label: '摸鱼 · 工作地点', data: data.slackingPlaces,      key: 'slackingPlaces' },
+        { id: '_ri_slk_acts',   icon: ICONS.folderBig, label: '摸鱼 · 摸鱼活动', data: data.slackingActs,        key: 'slackingActs' },
+        { id: '_ri_slk_log',    icon: ICONS.comment,   label: '摸鱼小记记录',    data: data.slackingLog,         key: 'slackingLog' },
+        { id: '_ri_slk_pg',     icon: ICONS.folderBig, label: '摸鱼 · 地点分组', data: data.slackingPlaceGroups, key: 'slackingPlaceGroups', extra: true },
+        { id: '_ri_slk_ag',     icon: ICONS.folderBig, label: '摸鱼 · 活动分组', data: data.slackingActGroups,   key: 'slackingActGroups',  extra: true },
     ].filter(m => m.data !== undefined && m.data !== null && (Array.isArray(m.data) ? m.data.length > 0 && m.data[0] !== undefined : true));
 
     _showIOSheet(`导入字卡`, `文件中包含 ${modules.length} 个模块`, modules, ICONS.import, (selected, mode) => {
@@ -2008,6 +2132,9 @@ function _showImportUI(data) {
                     }
                 });
             }
+            // v15：摸鱼管理内容写回
+            const slkKeys = selected.map(m => m.key).filter(k => k && k.indexOf('slacking') === 0);
+            if (slkKeys.length) totalAdded += _applySlackingImport(data, slkKeys, overwrite);
             throttledSaveData();
             if (typeof renderReplyLibrary === 'function') renderReplyLibrary();
             if (typeof window.renderAnnStatusPool === 'function') window.renderAnnStatusPool();

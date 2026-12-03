@@ -1,9 +1,11 @@
 /**
- * message-popup.js - 后台新消息弹窗（参考微信消息横幅）
+ * message-popup.js - 全场景新消息弹窗（参考微信消息横幅）
  * · 所有聊天消息统一走 addMessage()，core.js 会把「对方消息」转交给 _onIncomingPartnerMessage
- * · 页面处于后台 / 主页 / 其它弹窗覆盖聊天页时，弹出类微信消息弹窗
- * · 浏览器标签页真正隐藏时先入队，回到前台后再依次弹出
- * · 点击弹窗直接回到聊天并清除未读红点
+ * · v15：任何界面都弹出（主页 / 朋友圈全屏页 / 任意弹窗 / 聊天页前台）
+ * · v15：页面切到后台（退出网址、切到手机其它页面）时立即发浏览器系统通知，
+ *        同时入队，回到前台后依次补弹应用内横幅
+ * · v15：横幅支持「上滑划走」手势（拖动跟随 + 阈值 dismiss + 回弹 + 防误触点击）
+ * · 点击弹窗默认回到聊天并清除未读红点；info.onClick 可自定义点击行为
  */
 (function () {
     'use strict';
@@ -40,6 +42,35 @@
         return t.length > 70 ? t.slice(0, 70) + '…' : t;
     }
 
+    /* 浏览器系统通知：页面在后台 / 已退出网址到手机其它页面时也能收到 */
+    function fireSystemNotification(info) {
+        try {
+            if (!('Notification' in window)) return;
+            if (Notification.permission !== 'granted') return;
+            // 与 data.js 的 _sendPartnerNotification 共享去重，避免同一条消息弹两次
+            var key = String(info && info.name || '') + '|' + String(info && info.text || '');
+            var now = Date.now();
+            if (window.__lastSystemNotif && window.__lastSystemNotif.key === key &&
+                now - window.__lastSystemNotif.at < 1500) return;
+            window.__lastSystemNotif = { key: key, at: now };
+
+            var icon = (info && info.avatar) ||
+                ((document.querySelector('#partner-avatar img') || {}).src || undefined);
+            var n = new Notification((info && info.name) || '传讯', {
+                body: (info && info.text) || '对方发来了消息',
+                icon: icon,
+                tag: 'partner-msg-' + now,
+                renotify: true
+            });
+            n.onclick = function () {
+                try { window.focus(); } catch (e) {}
+                try { n.close(); } catch (e) {}
+                try { goToChat(); } catch (e) {}
+            };
+            setTimeout(function () { try { n.close(); } catch (e) {} }, 9000);
+        } catch (e) {}
+    }
+
     function anyVisibleModal() {
         try {
             return Array.prototype.some.call(document.querySelectorAll('.modal'), function (m) {
@@ -49,7 +80,7 @@
         } catch (e) { return false; }
     }
 
-    // 聊天界面是否正在前台（没有被主页 / 弹窗 / 标签页隐藏遮挡）
+    // 聊天界面是否正在前台（保留给外部判断用，v15 起不再用于拦截弹窗）
     function isChatForeground() {
         if (document.hidden || document.visibilityState === 'hidden') return false;
         try { if (window.isHomeOpen && window.isHomeOpen()) return false; } catch (e) {}
@@ -83,11 +114,13 @@
     }
 
     function dismiss(node) {
-        if (!node || !node.parentNode) return;
-        node.classList.add('mpop-hiding');
-        setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 240);
+        // v15：无论节点是否还在 DOM 中，都必须先从 live 队列移除，
+        // 否则 showPartnerMessagePopup 的 while(live.length >= STACK_LIMIT) 会死循环
         var i = live.indexOf(node);
         if (i >= 0) live.splice(i, 1);
+        if (!node || !node.parentNode) { relayout(); return; }
+        node.classList.add('mpop-hiding');
+        setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 240);
         relayout();
     }
 
@@ -95,10 +128,11 @@
         live.slice().forEach(dismiss);
     }
 
+    // v15：层级基数提升，确保盖过启动声明、设置弹层与所有 JS 注入遮罩 —— 任何界面都能看到
     function relayout() {
         live.forEach(function (node, i) {
             node.style.top = (12 + i * 84) + 'px';
-            node.style.zIndex = String(12000 + i);
+            node.style.zIndex = String(1000000 + i);
         });
     }
 
@@ -110,15 +144,16 @@
 
     /**
      * 弹出一条类微信消息弹窗
-     * @param {{name:string, text:string, avatar:string, ts:number}} info
+     * @param {{name:string, text:string, avatar:string, ts:number, onClick?:Function}} info
      */
     function showPartnerMessagePopup(info) {
         info = info || {};
         var host = document.body;
         if (!host) return null;
 
-        // 同屏最多 3 条，超出时移除最旧的一条
-        while (live.length >= STACK_LIMIT) dismiss(live[0]);
+        // 同屏最多 3 条，超出时移除最旧的一条（带迭代保护，杜绝意外死循环）
+        var guard = 0;
+        while (live.length >= STACK_LIMIT && guard++ < 12) dismiss(live[0]);
 
         var node = document.createElement('div');
         node.className = 'mpop-banner';
@@ -138,24 +173,94 @@
             '<div class="mpop-side">' +
                 '<span class="mpop-badge">1</span>' +
                 '<button class="mpop-close" type="button" title="关闭"><i class="fas fa-xmark"></i></button>' +
-            '</div>';
+            '</div>' +
+            '<span class="mpop-swipe-tip">上滑关闭</span>';
 
         host.appendChild(node);
         live.push(node);
         relayout();
 
         var timer = setTimeout(function () { dismiss(node); }, 6500);
+
+        function activate() {
+            // 上滑划走后浏览器会补发一次 click，屏蔽掉，避免误跳转
+            if (node.dataset.swiped === '1') { node.dataset.swiped = ''; return; }
+            clearTimeout(timer);
+            if (typeof info.onClick === 'function') {
+                try { info.onClick(); } catch (e) {}
+                dismissAll();
+                return;
+            }
+            goToChat();
+        }
+
         node.addEventListener('click', function (e) {
             if (e.target.closest('.mpop-close')) { clearTimeout(timer); dismiss(node); return; }
-            clearTimeout(timer);
-            goToChat();
+            activate();
         });
         node.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clearTimeout(timer); goToChat(); }
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
         });
         // 鼠标悬停时暂停自动消失
         node.addEventListener('mouseenter', function () { clearTimeout(timer); });
         node.addEventListener('mouseleave', function () { timer = setTimeout(function () { dismiss(node); }, 2500); });
+
+        /* ---------------- v15：上滑划走手势（Pointer Events，鼠标/触摸通用） ---------------- */
+        var dragging = false, startY = 0, lastDy = 0, moved = false;
+        function pointY(e) {
+            if (typeof e.clientY === 'number') return e.clientY;
+            if (e.touches && e.touches.length) return e.touches[0].clientY;
+            if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientY;
+            return 0;
+        }
+        node.addEventListener('pointerdown', function (e) {
+            if (e.target.closest('.mpop-close')) return;
+            dragging = true; moved = false; lastDy = 0;
+            startY = pointY(e);
+            clearTimeout(timer);
+            node.classList.remove('mpop-snapback');
+            node.classList.add('mpop-dragging');
+            try { node.setPointerCapture && node.setPointerCapture(e.pointerId); } catch (err) {}
+        });
+        node.addEventListener('pointermove', function (e) {
+            if (!dragging) return;
+            var dy = pointY(e) - startY;
+            if (dy > 0) dy = dy * 0.25;              // 下滑给一点阻尼，不跟手
+            lastDy = dy;
+            if (Math.abs(dy) > 6) moved = true;
+            node.style.transform = 'translateX(-50%) translateY(' + dy + 'px)';
+            node.style.opacity = String(Math.max(0.35, 1 - Math.abs(Math.min(0, dy)) / 150));
+            if (e.cancelable) e.preventDefault();
+        });
+        function endDrag() {
+            if (!dragging) return;
+            dragging = false;
+            node.classList.remove('mpop-dragging');
+            if (lastDy <= -48) {
+                // 划走：向上飞出并移除
+                node.dataset.swiped = '1';
+                node.classList.add('mpop-swiped');
+                node.style.transform = 'translateX(-50%) translateY(-130px)';
+                node.style.opacity = '0';
+                clearTimeout(timer);
+                var i = live.indexOf(node);
+                if (i >= 0) live.splice(i, 1);
+                relayout();
+                setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 260);
+            } else {
+                // 回弹
+                node.classList.add('mpop-snapback');
+                node.style.transform = 'translateX(-50%) translateY(0)';
+                node.style.opacity = '1';
+                timer = setTimeout(function () { dismiss(node); }, 2600);
+            }
+        }
+        node.addEventListener('pointerup', endDrag);
+        node.addEventListener('pointercancel', endDrag);
+        node.addEventListener('lostpointercapture', endDrag);
+        // 触摸兜底：部分移动浏览器在 pointer 事件被取消时仍需收尾
+        node.addEventListener('touchend', function () { if (dragging) endDrag(); });
+
         return node;
     }
 
@@ -170,17 +275,18 @@
 
     /**
      * 由 core.js addMessage 调用：收到一条对方消息
-     * 未读红点在 core.js / home.js 中处理，这里只负责后台弹窗
+     * 未读红点在 core.js / home.js 中处理，这里只负责全场景弹窗与系统通知
      */
     window._onIncomingPartnerMessage = function (msg) {
         var info = buildInfo(msg);
         if (document.hidden || document.visibilityState === 'hidden') {
+            // 已退出网址 / 切到手机其它页面：立即发系统通知，同时入队等回前台补弹
+            fireSystemNotification(info);
             pending.push(info);
             if (pending.length > QUEUE_LIMIT) pending.shift();
             return;
         }
-        // 聊天页正在前台 → 用户能直接看到，不弹浮层；否则弹出微信式横幅
-        if (isChatForeground()) return;
+        // v15：任何界面都弹出（不再判断聊天页是否前台）
         showPartnerMessagePopup(info);
     };
 
@@ -205,9 +311,20 @@
     } catch (e) {}
 
     window.showPartnerMessagePopup = showPartnerMessagePopup;
+    window.isChatForeground = isChatForeground;
     window._flushPartnerMsgPopups = function () {
         var items = pending.splice(0);
         items.slice(-STACK_LIMIT).forEach(function (it) { showPartnerMessagePopup(it); });
         return items.length;
+    };
+    // 供外部（朋友圈回复等）发一条带自定义跳转的提醒
+    window.showPartnerNotice = function (name, text, onClick) {
+        return showPartnerMessagePopup({
+            name: name || partnerName(),
+            text: text || '回复了你',
+            avatar: partnerAvatar(),
+            ts: Date.now(),
+            onClick: onClick || null
+        });
     };
 })();

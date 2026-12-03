@@ -386,7 +386,9 @@ async function exportAllData() {
                 inclAnn: true,
                 inclThemes: true,
                 inclDg: true,
-                inclStickers: true
+                inclStickers: true,
+                // v15：全量备份不做任何模块排除，连公告背景图也一并打包
+                inclAll: true
             });
             const jsonString = ChatBackup.serializeBackupV4(payload);
             const dateStr = new Date().toISOString().slice(0, 10);
@@ -429,17 +431,22 @@ async function importAllData(file) {
         }
         if (!confirm('导入全量备份将按你的选择覆盖对应数据。\n\n头像/背景等如勾选导入会写入备份中的内容。\n\n确定继续吗？')) return;
 
+        /* v15：全量备份覆盖所有模块 —— 聊天、朋友圈、信件、摸鱼小记、字卡（含摸鱼管理）、
+           头像、主页拍立得、TA 的生活、TA 的手机、经期、运势占卜、重要日、日记本、
+           备忘录、询问抉择、消息统计（源数据 chatMessages）等 */
         const categories = [
             {
                 id: 'chat',
-                label: '聊天记录 / 会话 / 红包',
+                label: '聊天记录 / 会话 / 红包 / 信件 / 消息统计（源数据）',
                 indexedDBNeedles: ['chatMessages', 'sessionList', 'chatSettings', 'showPartnerNameInChat', 'envelopeData', 'pending_envelope'],
                 localStorageNeedles: ['groupChatSettings']
             },
             {
                 id: 'replies',
-                label: '回复 / 拍一拍 / 氛围',
-                indexedDBNeedles: ['customReplies', 'customPokes', 'customStatuses', 'customMottos', 'customIntros', 'customEmojis', 'customReplyGroups', 'customPokeGroups', 'customStatusGroups'],
+                label: '字卡库全部内容（含摸鱼管理 / 颜文字 / 分组）',
+                indexedDBNeedles: ['customReplies', 'customPokes', 'customStatuses', 'customMottos', 'customIntros', 'customEmojis', 'customKaomoji',
+                                   'customReplyGroups', 'customPokeGroups', 'customStatusGroups',
+                                   'slackingPlaces', 'slackingActs', 'slackingLog', 'slackingState', 'slackingPlaceGroups', 'slackingActGroups'],
                 localStorageNeedles: ['disabledReplyItems', 'pokeSym_my', 'pokeSym_partner', 'pokeSym_my_custom', 'pokeSym_partner_custom']
             },
             {
@@ -450,7 +457,7 @@ async function importAllData(file) {
             },
             {
                 id: 'ann',
-                label: '纪念日',
+                label: '重要日 / 纪念日',
                 indexedDBNeedles: ['anniversaries'],
                 localStorageNeedles: []
             },
@@ -462,16 +469,47 @@ async function importAllData(file) {
             },
             {
                 id: 'themes',
-                label: '主题 / 外观 / 图库',
-                indexedDBNeedles: ['customThemes', 'themeSchemes', 'backgroundGallery', 'chatBackground', 'partnerAvatar', 'myAvatar', 'partnerPersonas'],
+                label: '主题 / 外观 / 头像 / 图库',
+                indexedDBNeedles: ['customThemes', 'themeSchemes', 'backgroundGallery', 'chatBackground', 'partnerAvatar', 'myAvatar', 'partnerPersonas', 'playerCover', 'callBgImageData'],
                 localStorageNeedles: []
             },
             {
                 id: 'dg',
-                label: '每日公告 / 运势 / 天气',
-                indexedDBNeedles: [],
-                localStorageNeedles: ['dg_custom_data', 'dg_status_pool', 'weekly_fortune', 'daily_fortune'],
+                label: '每日公告 / 运势占卜 / 天气',
+                indexedDBNeedles: ['weekly_fortune', 'daily_fortune_3'],
+                localStorageNeedles: ['dg_custom_data', 'dg_status_pool', 'diviHistory_v1', '_dgUserSalt'],
                 localStoragePrefixes: ['customWeather_']
+            },
+            {
+                id: 'moments',
+                label: '朋友圈动态记录 / 背景图',
+                indexedDBNeedles: ['moments', 'momentsBgImage'],
+                localStorageNeedles: []
+            },
+            {
+                id: 'life',
+                label: 'TA 的生活 / TA 的手机 / 主页拍立得',
+                indexedDBNeedles: ['partnerLifeCustom'],
+                localStorageNeedles: ['homePhotoFrames', 'homeSignatures', 'homeMyStatus', 'CHAT_APP_V3_chatUnread', 'partnerLifeCustom_v1']
+            },
+            {
+                id: 'period',
+                label: '经期记录 / 经期提醒',
+                indexedDBNeedles: ['period'],
+                localStoragePrefixes: ['period_remind_']
+            },
+            {
+                id: 'notes',
+                label: '日记本 / 备忘录 / 询问抉择记录',
+                indexedDBNeedles: ['diary', 'memo', 'decisionHistory'],
+                localStorageNeedles: []
+            },
+            {
+                id: 'allmodules',
+                label: '以上未覆盖的全部其它数据（通话 / 歌单 / 群聊 / 设置等）',
+                catchAll: true,
+                indexedDBNeedles: [],
+                localStorageNeedles: []
             }
         ];
 
