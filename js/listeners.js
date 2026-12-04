@@ -25,10 +25,12 @@ function setupEventListeners() {
 }
 
 /* ------------------------------------------------------------------
-   v16：键盘只在我方主动点开的对话框里弹起 / 保持
+   v17：键盘只在我方主动点开的对话框里弹起 / 保持
    · 适用输入区：聊天输入框、朋友圈发布/评论框、问一问输入框与选项
    · 只有 pointerdown / mousedown 真实命中这些输入区，才算「我方点开」
    · 我方点开后，点「发送」或点空白处不主动撤下键盘（捕获阶段阻止失焦）
+   · v17 修复：键盘被撤下 / 页面发生切换时，立即清理保持态并让输入框失焦，
+     杜绝「键盘弹起又撤下后，切换页面时键盘自动弹起」的残留焦点问题
    · 不再有任何程序化 focus 抢回：自动消息 / 梦角回复 / 定时触发都不会弹起键盘
    · 收起键盘交给手机键盘自带按键，应用内不再额外提供按钮
    ------------------------------------------------------------------ */
@@ -40,7 +42,8 @@ const USER_INPUT_SELECTOR = [
     '.ad-option-input'
 ].join(',');
 
-let _userOpenedInput = null;
+let _userOpenedInput = null;   // 我方点开的输入区
+let _keyboardShown = false;    // 软键盘是否仍处于弹起状态
 
 function _isUserInput(el) {
     if (!el || !el.closest) return false;
@@ -54,9 +57,19 @@ function _isAnyEditable(el) {
     } catch (e) { return false; }
 }
 
-/* v16：不再做「页面遮挡」抢焦点判断——只要我方点开的输入区仍聚焦，
-   点发送/空白就保持键盘；页面切换时焦点自然丢失，保持态自动失效。 */
-function _clearUserOpenedInput() { _userOpenedInput = null; }
+/* 清理保持态。alsoBlur=true 时同时让输入区失焦（收起软键盘），
+   避免残留 activeElement 在切换页面 / 切回时被浏览器重新唤起键盘 */
+function _resetInputState(alsoBlur) {
+    const cur = _userOpenedInput;
+    _userOpenedInput = null;
+    _keyboardShown = false;
+    if (alsoBlur && cur && cur.isConnected && document.activeElement === cur) {
+        try { cur.blur(); } catch (e) {}
+    }
+}
+
+/* 对外 / 键盘收起统一入口：清状态 + 主动失焦 */
+function _clearUserOpenedInput() { _resetInputState(true); }
 
 function initChatKeyboardKeepAlive() {
     if (window.__userInputGuardBound === '1') return;
@@ -65,36 +78,117 @@ function initChatKeyboardKeepAlive() {
     // ① 只有我方真实按下输入区才进入保持态；程序化 focus 不算
     function onOpenPointer(e) {
         if (!_isUserInput(e.target)) return;
-        _userOpenedInput = (e.target.closest && e.target.closest(USER_INPUT_SELECTOR)) || e.target;
+        const el = (e.target.closest && e.target.closest(USER_INPUT_SELECTOR)) || e.target;
+        _userOpenedInput = el;
+        _keyboardShown = true;
+        // 兜底：输入区自身 blur（含手机自带收起键触发的 blur）时立即失效
+        if (el && el.dataset && el.dataset.kbBlurBound !== '1') {
+            el.dataset.kbBlurBound = '1';
+            el.addEventListener('blur', function () { _resetInputState(false); });
+        }
     }
     document.addEventListener('pointerdown', onOpenPointer, true);
     document.addEventListener('mousedown', onOpenPointer, true);
 
-    // ② 捕获阶段：在我方点开的输入区里，点发送键 / 空白区不让输入框失焦
-    //    preventDefault 后 click 仍会触发，但焦点不转移 => 键盘不自动撤下
+    // ② 捕获阶段：仅当键盘确实弹起、且焦点仍在我方输入区时，
+    //    点发送键 / 空白区才阻止失焦（保持键盘）。键盘撤下后不再拦截。
     document.addEventListener('mousedown', function (e) {
         const cur = _userOpenedInput;
-        if (!cur || !cur.isConnected) { _clearUserOpenedInput(); return; }
-        if (document.activeElement !== cur) return;   // 键盘已被系统收起，不再干预
-        if (_isAnyEditable(e.target)) return;         // 切换到别的输入区，正常放行
+        if (!cur || !cur.isConnected) { _resetInputState(false); return; }
+        if (!_keyboardShown) return;                  // 键盘已撤下：放行，焦点正常转移
+        // 焦点已不在输入区 = 键盘已被撤下：同步清掉保持态，绝不残留到切页时。
+        // 但「正在按下输入区、尚未 focus」不算撤下，交给 ① 的登记继续生效。
+        if (document.activeElement !== cur) {
+            if (!_isUserInput(e.target)) _resetInputState(false);
+            return;
+        }
+        if (_isAnyEditable(e.target)) return;         // 切到别的输入区：正常放行
         if (e.preventDefault) e.preventDefault();
     }, true);
 
-    // ③ 焦点跑到非我方输入区时清理状态（例如切到搜索框）
+    // ③ 输入区失焦 => 保持态「同步」立即失效（含手机自带收起键）。
+    //    同步很关键：异步复核会在撤下瞬间留下残留状态，切页时又被浏览器重新唤起键盘。
+    //    焦点若只是切到另一个我方输入区，则交给 ① 重新登记，不清理。
+    document.addEventListener('focusout', function (e) {
+        if (!_userOpenedInput) return;
+        if (e.target !== _userOpenedInput && !_isUserInput(e.target)) return;
+        const next = e.relatedTarget;
+        if (next && (next === _userOpenedInput || _isUserInput(next))) return;
+        _resetInputState(false);
+    }, true);
+
+    // ④ 焦点跑到非我方输入区时清理状态（例如切到搜索框）
     document.addEventListener('focusin', function (e) {
         if (!_userOpenedInput) return;
         if (_isAnyEditable(e.target) && !_isUserInput(e.target)) _clearUserOpenedInput();
     }, true);
 
+    // ⑤ 移动端「收起键盘但不触发 blur」兜底：visualViewport 高度回升 => 键盘已收起
+    try {
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', function () {
+                if (!_keyboardShown || !_userOpenedInput) return;
+                const base = window.innerHeight || 0;
+                const vh = window.visualViewport.height || base;
+                if (base - vh < 120) _clearUserOpenedInput();   // 高度恢复 => 清状态 + 失焦
+            });
+        }
+    } catch (e) {}
+
+    // ⑥ 页面切换兜底：主页 / 朋友圈 / 任意弹窗显隐变化时，清理保持态并让输入区失焦
+    try {
+        const watched = [];
+        ['home-page', 'moments-modal'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) watched.push(el);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) { watched.push(m); });
+        if (watched.length && typeof MutationObserver !== 'undefined') {
+            const obs = new MutationObserver(function () { _clearUserOpenedInput(); });
+            watched.forEach(function (el) {
+                obs.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+            });
+        }
+    } catch (e) {}
+
+    // ⑦ 直接包装主页显隐入口，页面切换第一时间清理（不改原行为）
+    ['showHomePage', 'hideHomePage'].forEach(function (fn) {
+        if (typeof window[fn] !== 'function' || window[fn].__kbWrapped) return;
+        const orig = window[fn];
+        const wrapped = function () {
+            if (_userOpenedInput) _clearUserOpenedInput();
+            return orig.apply(this, arguments);
+        };
+        wrapped.__kbWrapped = true;
+        window[fn] = wrapped;
+    });
+
+    // ⑧ 切到后台也清理
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden && _userOpenedInput) _clearUserOpenedInput();
+    });
+
+    /* 惰性校验：只要焦点已不在登记的输入区，就视为键盘已被撤下并同步清理。
+       不依赖 blur/focusout 是否派发（部分 WebView 收起键盘时只改 activeElement 不发事件）。 */
+    function _syncStateWithFocus() {
+        if (_userOpenedInput && document.activeElement !== _userOpenedInput) _resetInputState(false);
+    }
+
     // 供设置 / 验证脚本读取状态（保留旧接口名以兼容上层）
-    window._isChatKeyboardAlive = () => !!(
-        _userOpenedInput && _userOpenedInput.isConnected && document.activeElement === _userOpenedInput
-    );
-    window._userOpenedInputId = () => _userOpenedInput
-        ? (_userOpenedInput.id || _userOpenedInput.getAttribute('data-comment-input') || _userOpenedInput.className || 'input')
-        : '';
+    window._isChatKeyboardAlive = () => {
+        _syncStateWithFocus();
+        return !!(_keyboardShown && _userOpenedInput && _userOpenedInput.isConnected &&
+            document.activeElement === _userOpenedInput);
+    };
+    window._isKeyboardShown = () => { _syncStateWithFocus(); return _keyboardShown; };
+    window._userOpenedInputId = () => {
+        _syncStateWithFocus();
+        return _userOpenedInput
+            ? (_userOpenedInput.id || _userOpenedInput.getAttribute('data-comment-input') || _userOpenedInput.className || 'input')
+            : '';
+    };
     window._clearUserOpenedInput = _clearUserOpenedInput;
-    window._hideChatKeyboard = _clearUserOpenedInput;   // 兼容旧调用，不再主动 blur
+    window._hideChatKeyboard = _clearUserOpenedInput;   // 兼容旧调用：清状态 + 失焦
 }
 
 /* 长按消息（450ms）显示「回复 / 收藏 / 删除」操作条，点击空白处或滚动时收起 */

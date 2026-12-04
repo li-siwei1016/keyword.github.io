@@ -312,7 +312,7 @@ function partnerReplyToComment(postId, targetCommentId) {
 
             addMomentComment(postId, 'partner', text, image, replyTo);
 
-            // v15：梦角每次回复后，在主页面（任何界面）弹出类微信消息提醒横幅
+            // v17：梦角每次回复后，在非聊天页面弹出类微信消息提醒横幅（聊天页内不打扰）
             try {
                 if (typeof window.showPartnerNotice === 'function') {
                     window.showPartnerNotice(

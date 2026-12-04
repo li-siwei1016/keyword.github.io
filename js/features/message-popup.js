@@ -1,8 +1,8 @@
 /**
  * message-popup.js - 全场景新消息弹窗（参考微信消息横幅）
  * · 所有聊天消息统一走 addMessage()，core.js 会把「对方消息」转交给 _onIncomingPartnerMessage
- * · v16：主页面（#home-page 显示 / window.isHomeOpen()）时不弹消息弹窗，
- *        其它界面（聊天页、朋友圈全屏页、任意弹窗）仍然弹出；红点由 home.js 照常记录
+ * · v17：仅在「聊天页面前台」时不弹消息弹窗；主页面 / 朋友圈全屏页 / 设置 /
+ *        任意弹窗等其它所有页面照常弹出；红点由 home.js 照常记录
  * · v16：弹窗去掉叉号，仅保留「上滑划走 / 点击跳转 / 自动消失」三种关闭方式
  * · v15：页面切到后台（退出网址、切到手机其它页面）时立即发浏览器系统通知，
  *        同时入队，回到前台后依次补弹应用内横幅
@@ -92,10 +92,23 @@
         return false;
     }
 
-    // 聊天界面是否正在前台（保留给外部判断用，v15 起不再用于拦截弹窗）
+    /* v17：是否处于「聊天页面前台」。
+       仅当页面可见、且没有主页面 / 朋友圈全屏页 / 任意弹窗覆盖时，才算聊天页前台。
+       该状态下不弹消息弹窗；其它所有页面都弹。 */
     function isChatForeground() {
         if (document.hidden || document.visibilityState === 'hidden') return false;
+        // 主页面（home.js 状态优先，DOM 实际显示兜底）
         try { if (window.isHomeOpen && window.isHomeOpen()) return false; } catch (e) {}
+        try {
+            var hp = document.getElementById('home-page');
+            if (hp && getComputedStyle(hp).display !== 'none') return false;
+        } catch (e) {}
+        // 朋友圈全屏页：.moments-page 不是 .modal，需单独判断
+        try {
+            var mm = document.getElementById('moments-modal');
+            if (mm && getComputedStyle(mm).display !== 'none') return false;
+        } catch (e) {}
+        // 任意可见弹窗（设置 / 字卡库 / TA 的生活 / TA 的手机 / 经期 …）
         return !anyVisibleModal();
     }
 
@@ -163,8 +176,9 @@
         var host = document.body;
         if (!host) return null;
 
-        // v16：处于主页面时不弹出消息弹窗（红点仍会记录，回聊天页即可看到）
-        if (isHomeOpenNow()) return null;
+        // v17：仅在聊天页面前台不弹消息弹窗（红点仍会记录）；
+        // 主页面 / 朋友圈 / 任意弹窗等其它页面照常弹出
+        if (isChatForeground()) return null;
 
         // 同屏最多 3 条，超出时移除最旧的一条（带迭代保护，杜绝意外死循环）
         var guard = 0;
@@ -296,8 +310,8 @@
             if (pending.length > QUEUE_LIMIT) pending.shift();
             return;
         }
-        // v16：主页面不弹（拦截放在 showPartnerMessagePopup 里，两个入口都覆盖），
-        // 聊天页 / 朋友圈全屏页 / 其它弹窗界面照常弹出
+        // v17：仅聊天页前台不弹（拦截放在 showPartnerMessagePopup 里，两个入口都覆盖），
+        // 主页面 / 朋友圈全屏页 / 其它弹窗界面照常弹出
         showPartnerMessagePopup(info);
     };
 
@@ -323,6 +337,7 @@
 
     window.showPartnerMessagePopup = showPartnerMessagePopup;
     window.isChatForeground = isChatForeground;
+    window.isChatPageForeground = isChatForeground;   // v17：语义化别名，供验证/外部使用
     window.isHomeOpenNow = isHomeOpenNow;
     window._flushPartnerMsgPopups = function () {
         var items = pending.splice(0);
