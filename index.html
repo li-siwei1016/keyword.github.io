@@ -528,7 +528,6 @@
         <button class="combo-btn input-btn collapse-hideable" id="combo-btn" title="表情 & 拍一拍">
             <i class="fas fa-laugh-beam"></i>
         </button>
-        <button class="hide-keyboard-btn input-btn" id="hide-keyboard-btn" title="收起键盘" aria-label="收起键盘"><i class="fas fa-chevron-down"></i></button>
         <button class="send-btn input-btn" id="send-btn" title="发送消息"><i class="fas fa-paper-plane"></i></button>
         
         <div class="sticker-picker-popover" id="user-sticker-picker">
@@ -942,21 +941,16 @@
         </div>
     </div>
 
+    <!-- v16：聊天背景固定为默认纯白色，不再使用/上传背景图片 -->
     <div id="appearance-panel-background" class="appearance-sub-panel" style="display:none;">
         <div class="settings-section">
             <div class="settings-section-title">
                 <i class="fas fa-image"></i>聊天背景
-                <input type="file" id="bg-gallery-input" accept="image/*" style="display: none;">
             </div>
-            <div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;opacity:0.75;line-height:1.5;">
-                支持图片及 GIF 动图。点击 <i class="fas fa-plus" style="font-size:10px;"></i> 添加，点击项目应用。
+            <div style="font-size:11px;color:var(--text-secondary);margin-bottom:10px;opacity:0.8;line-height:1.6;">
+                聊天背景已固定为默认纯白色。之前上传过的图片不再使用，也无需再手动设置。
             </div>
-            <div class="bg-gallery" id="background-gallery-list"></div>
-            <div style="text-align: center; margin-top: 10px;">
-                <button class="modal-btn modal-btn-secondary" id="reset-default-bg" style="font-size: 12px; padding: 6px 12px;">
-                    <i class="fas fa-undo"></i> 恢复默认背景
-                </button>
-            </div>
+            <div class="chat-bg-plain-preview" aria-label="默认纯白背景预览"></div>
         </div>
     </div>
 

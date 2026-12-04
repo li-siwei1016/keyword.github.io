@@ -25,104 +25,76 @@ function setupEventListeners() {
 }
 
 /* ------------------------------------------------------------------
-   v15：聊天键盘保持
-   · 点击输入框弹起键盘后，点「发送」或点击空白处都不会自动收起
-   · 只有点击输入栏里的「收起键盘」按钮才主动收起
+   v16：键盘只在我方主动点开的对话框里弹起 / 保持
+   · 适用输入区：聊天输入框、朋友圈发布/评论框、问一问输入框与选项
+   · 只有 pointerdown / mousedown 真实命中这些输入区，才算「我方点开」
+   · 我方点开后，点「发送」或点空白处不主动撤下键盘（捕获阶段阻止失焦）
+   · 不再有任何程序化 focus 抢回：自动消息 / 梦角回复 / 定时触发都不会弹起键盘
+   · 收起键盘交给手机键盘自带按键，应用内不再额外提供按钮
    ------------------------------------------------------------------ */
-let _chatKeyboardKeepAlive = false;
-let _chatKeyboardAllowBlur = false;
+const USER_INPUT_SELECTOR = [
+    '#message-input',
+    '#moment-text-input',
+    '[data-comment-input]',
+    '#ad-question-input',
+    '.ad-option-input'
+].join(',');
 
-function _chatOccluded() {
-    try { if (window.isHomeOpen && window.isHomeOpen()) return true; } catch (e) {}
+let _userOpenedInput = null;
+
+function _isUserInput(el) {
+    if (!el || !el.closest) return false;
+    try { return !!el.closest(USER_INPUT_SELECTOR); } catch (e) { return false; }
+}
+
+function _isAnyEditable(el) {
+    if (!el || !el.closest) return false;
     try {
-        const mm = document.getElementById('moments-modal');
-        if (mm && getComputedStyle(mm).display !== 'none') return true;
-    } catch (e) {}
-    try {
-        return Array.prototype.some.call(document.querySelectorAll('.modal'), function (m) {
-            return getComputedStyle(m).display !== 'none' && getComputedStyle(m).visibility !== 'hidden';
-        });
+        return !!el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]');
     } catch (e) { return false; }
 }
 
-function _chatRefocusInput() {
-    const input = DOMElements.messageInput;
-    if (!input) return;
-    if (!_chatKeyboardKeepAlive || _chatKeyboardAllowBlur || _chatOccluded()) return;
-    if (document.activeElement === input) return;
-    try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} }
-}
+/* v16：不再做「页面遮挡」抢焦点判断——只要我方点开的输入区仍聚焦，
+   点发送/空白就保持键盘；页面切换时焦点自然丢失，保持态自动失效。 */
+function _clearUserOpenedInput() { _userOpenedInput = null; }
 
 function initChatKeyboardKeepAlive() {
-    const input = DOMElements.messageInput;
-    const sendBtn = DOMElements.sendBtn;
-    const hideBtn = document.getElementById('hide-keyboard-btn');
-    if (!input || input.dataset.keyboardKeepAliveBound === '1') return;
-    input.dataset.keyboardKeepAliveBound = '1';
-    // 输入框此时已处于聚焦状态（键盘已弹起）也要进入保持态
-    if (document.activeElement === input) _chatKeyboardKeepAlive = true;
+    if (window.__userInputGuardBound === '1') return;
+    window.__userInputGuardBound = '1';
 
-    function isOtherEditable(el) {
-        if (!el || el === input) return false;
-        try {
-            return !!el.closest('input, textarea, select, [contenteditable="true"]');
-        } catch (e) { return false; }
+    // ① 只有我方真实按下输入区才进入保持态；程序化 focus 不算
+    function onOpenPointer(e) {
+        if (!_isUserInput(e.target)) return;
+        _userOpenedInput = (e.target.closest && e.target.closest(USER_INPUT_SELECTOR)) || e.target;
     }
+    document.addEventListener('pointerdown', onOpenPointer, true);
+    document.addEventListener('mousedown', onOpenPointer, true);
 
-    // 输入框获得焦点 => 进入「保持键盘」状态
-    input.addEventListener('focus', () => { _chatKeyboardKeepAlive = true; });
-
-    // 失焦守护：非主动收起、且焦点没有去到别的输入区时，立刻抢回
-    input.addEventListener('blur', () => {
-        if (!_chatKeyboardKeepAlive || _chatKeyboardAllowBlur) return;
-        if (isOtherEditable(document.activeElement)) return;
-        if (_chatOccluded()) { _chatKeyboardKeepAlive = false; return; }
-        setTimeout(_chatRefocusInput, 0);
-    });
-
-    // 用户点输入框（触摸/鼠标）必定进入保持态，避免「focus 事件未再派发」时失效
-    function onInputPointer(e) {
-        if (e.target === input || (input.contains && input.contains(e.target))) {
-            _chatKeyboardKeepAlive = true;
-        }
-    }
-    document.addEventListener('pointerdown', onInputPointer, true);
-    document.addEventListener('mousedown', onInputPointer, true);
-
-    // 捕获阶段：阻止按钮 / 空白区域把焦点从输入框移走（click 仍正常触发）
-    document.addEventListener('mousedown', (e) => {
-        if (!_chatKeyboardKeepAlive || document.activeElement !== input) return;
-        if (e.target.closest && e.target.closest('#hide-keyboard-btn')) return;
-        if (_chatOccluded()) { _chatKeyboardKeepAlive = false; return; }
-        if (isOtherEditable(e.target)) return;
+    // ② 捕获阶段：在我方点开的输入区里，点发送键 / 空白区不让输入框失焦
+    //    preventDefault 后 click 仍会触发，但焦点不转移 => 键盘不自动撤下
+    document.addEventListener('mousedown', function (e) {
+        const cur = _userOpenedInput;
+        if (!cur || !cur.isConnected) { _clearUserOpenedInput(); return; }
+        if (document.activeElement !== cur) return;   // 键盘已被系统收起，不再干预
+        if (_isAnyEditable(e.target)) return;         // 切换到别的输入区，正常放行
         if (e.preventDefault) e.preventDefault();
     }, true);
 
-    // 触摸端兜底：不 preventDefault（保证合成 click 正常），touchend 后异步补回焦点
-    document.addEventListener('touchend', () => {
-        if (!_chatKeyboardKeepAlive || _chatKeyboardAllowBlur) return;
-        if (_chatOccluded()) { _chatKeyboardKeepAlive = false; return; }
-        setTimeout(_chatRefocusInput, 0);
+    // ③ 焦点跑到非我方输入区时清理状态（例如切到搜索框）
+    document.addEventListener('focusin', function (e) {
+        if (!_userOpenedInput) return;
+        if (_isAnyEditable(e.target) && !_isUserInput(e.target)) _clearUserOpenedInput();
     }, true);
 
-    // 点发送之后同步把焦点还给输入框
-    if (sendBtn) {
-        sendBtn.addEventListener('click', () => { setTimeout(_chatRefocusInput, 0); });
-    }
-    // 回车发送（keydown 不走 click）也保持焦点：本来就没有 blur，无需额外处理
-
-    // 唯一的主动收起入口
-    if (hideBtn) {
-        hideBtn.addEventListener('click', () => {
-            _chatKeyboardKeepAlive = false;
-            _chatKeyboardAllowBlur = true;
-            try { input.blur(); } catch (e) {}
-            setTimeout(() => { _chatKeyboardAllowBlur = false; }, 250);
-        });
-    }
-
-    window._isChatKeyboardAlive = () => _chatKeyboardKeepAlive;
-    window._hideChatKeyboard = () => { if (hideBtn) hideBtn.click(); };
+    // 供设置 / 验证脚本读取状态（保留旧接口名以兼容上层）
+    window._isChatKeyboardAlive = () => !!(
+        _userOpenedInput && _userOpenedInput.isConnected && document.activeElement === _userOpenedInput
+    );
+    window._userOpenedInputId = () => _userOpenedInput
+        ? (_userOpenedInput.id || _userOpenedInput.getAttribute('data-comment-input') || _userOpenedInput.className || 'input')
+        : '';
+    window._clearUserOpenedInput = _clearUserOpenedInput;
+    window._hideChatKeyboard = _clearUserOpenedInput;   // 兼容旧调用，不再主动 blur
 }
 
 /* 长按消息（450ms）显示「回复 / 收藏 / 删除」操作条，点击空白处或滚动时收起 */
@@ -1455,34 +1427,13 @@ if (_chatSettingsEl) _chatSettingsEl.addEventListener('click', () => {
                     hideModal(DOMElements.appearanceModal.modal);
                 });
 
+            // v16：聊天背景固定纯白，不再支持上传/应用背景图片
             const bgInput = document.getElementById('bg-gallery-input');
             if (bgInput) {
+                bgInput.disabled = true;
                 bgInput.addEventListener('change', (e) => {
-                    const file = e.target.files[0];
-                    if (!file) return;
-                    if (file.size > 10 * 1024 * 1024) {
-                        showNotification('背景图片不能超过10MB', 'error');
-                        return;
-                    }
-                    if (file.size > 5 * 1024 * 1024) {
-                        showNotification('文件较大，正在处理中...', 'info', 2000);
-                    }
-                    const reader = new FileReader();
-                    reader.onload = (event) => {
-                        const base64 = event.target.result;
-                        savedBackgrounds.push({
-                            id: `user-${Date.now()}`,
-                            type: file.type === 'image/gif' ? 'gif' : 'image',
-                            value: base64
-                        });
-                        saveBackgroundGallery();
-                        renderBackgroundGallery();
-                        applyBackground(base64);
-                        localforage.setItem(getStorageKey('chatBackground'), base64);
-                        showNotification('新背景已添加并应用', 'success');
-                    };
-                    reader.readAsDataURL(file);
                     e.target.value = '';
+                    showNotification('聊天背景已固定为默认纯白色', 'info');
                 });
             }
 
@@ -1523,12 +1474,12 @@ autoSendSlider.addEventListener('change', () => {
     throttledSaveData();
 });
 
+            // v16：保留兜底入口，点击只做清理，保证聊天背景始终纯白
             const resetBgBtn = document.getElementById('reset-default-bg');
             if (resetBgBtn) {
                 resetBgBtn.addEventListener('click', () => {
-                    removeBackground();
-                    renderBackgroundGallery();
-                    showNotification('已移除背景图', 'success');
+                    if (typeof removeBackground === 'function') removeBackground();
+                    showNotification('聊天背景已是默认纯白色', 'success');
                 });
             }
         }

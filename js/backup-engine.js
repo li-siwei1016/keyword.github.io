@@ -484,6 +484,17 @@
         return out;
     }
 
+    /* v16：按角色备份 —— 用自定义 keyFilter 只保留某个角色档案的数据键 */
+    function filterByKey(obj, fn) {
+        var out = {};
+        if (!obj || typeof fn !== 'function') return out;
+        for (var k in obj) {
+            if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+            if (fn(k)) out[k] = obj[k];
+        }
+        return out;
+    }
+
     /**
      * 将备份写入存储（已解析的对象）
      * @param {object} data 原始备份 JSON
@@ -499,6 +510,11 @@
         if (selective && opt.selectedCategoryIds && opt.categories) {
             lfRaw = filterLfByCategories(lfRaw, opt.selectedCategoryIds, opt.categories);
             lsRaw = filterLsByCategories(lsRaw, opt.selectedCategoryIds, opt.categories);
+        }
+        // v16：按角色备份时，再按 profile 前缀过滤一次（导出与恢复都走这里）
+        if (typeof opt.keyFilter === 'function') {
+            lfRaw = filterByKey(lfRaw, opt.keyFilter);
+            lsRaw = filterByKey(lsRaw, opt.keyFilter);
         }
 
         var lfKeys = Object.keys(lfRaw);
@@ -580,6 +596,7 @@
         shouldSkipKeyGroupChat: shouldSkipKeyGroupChat,
         buildModuleSkipPatterns: buildModuleSkipPatterns,
         filterLfByCategories: filterLfByCategories,
-        filterLsByCategories: filterLsByCategories
+        filterLsByCategories: filterLsByCategories,
+        filterByKey: filterByKey
     };
 })(typeof window !== 'undefined' ? window : this);

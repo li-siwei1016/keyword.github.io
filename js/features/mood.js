@@ -229,6 +229,103 @@ let customMoodOptions = [];
 let customMoodSelectedColor = '#FFD93D';
 const CUSTOM_MOOD_COLORS = ['#FFD93D','#FF6B6B','#6BCB77','#4D96FF','#8D9EFF','#FF9A8B','#A8D8EA','#E0C3FC','#B8A9C9','#2C3E50'];
 
+/* v16：心情按「日期 + 设备盐 + 当前角色档案」做种
+   · 每天零点刷新后结果稳定可复现
+   · 不同登录设备 / 不同账号的心情略有不同 */
+function moodSeeded(date) {
+    let seed = String(date) + '|';
+    try {
+        let salt = localStorage.getItem('_dgUserSalt');
+        if (!salt) {
+            salt = String(Math.floor(Math.random() * 999983) + 1);
+            localStorage.setItem('_dgUserSalt', salt);
+        }
+        seed += salt;
+    } catch (e) { seed += 'nosalt'; }
+    try {
+        seed += '|' + String(window.__currentProfileId ||
+            localStorage.getItem('CHAT_APP_V3_currentProfile') || 'default');
+    } catch (e) { seed += '|default'; }
+    let s = 0;
+    for (let i = 0; i < seed.length; i++) s = (s * 31 + seed.charCodeAt(i)) >>> 0;
+    return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+    };
+}
+
+/* ---------------- v16：心情固定在每天零点刷新 ---------------- */
+let _moodLastDay = null;
+let _moodMidnightTimer = null;
+let _moodDayTicker = null;
+
+function _moodTodayKey() { return formatDateStr(new Date()); }
+
+/** 执行一次「新的一天」刷新：生成当天心情 → 刷新主页/手账/TA 的生活 */
+function refreshMoodAtMidnight(force) {
+    const day = _moodTodayKey();
+    if (!force && _moodLastDay === day) return { skipped: true, day: day };
+    _moodLastDay = day;
+    try {
+        if (force && moodData[day]) {
+            // force（手动/自动化触发一次刷新）时重新生成当天心情字段，保留我方记录
+            delete moodData[day].partner;
+            delete moodData[day].partnerNote;
+            delete moodData[day].partnerChecked;
+        }
+        checkPartnerDailyMood();
+        window.moodData = moodData;
+        saveMoodData();
+        try { if (typeof window.renderHomePhoneCard === 'function') window.renderHomePhoneCard(); } catch (e) {}
+        try { if (typeof renderMoodCalendar === 'function') renderMoodCalendar(); } catch (e) {}
+        // TA 的生活里的「当日心情」小记同步切到新的一天
+        try { if (typeof window._lifeRefresh === 'function') window._lifeRefresh(); } catch (e) {}
+    } catch (e) {}
+    return {
+        skipped: false,
+        day: day,
+        partner: (moodData[day] || {}).partner || '',
+        checked: !!(moodData[day] || {}).partnerChecked
+    };
+}
+
+/** 计算到次日 00:00:00（本地）的毫秒数，到点刷新后重新排下一次 */
+function _scheduleNextMidnight() {
+    try { if (_moodMidnightTimer) clearTimeout(_moodMidnightTimer); } catch (e) {}
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2, 0);
+    let ms = next.getTime() - now.getTime();
+    if (ms < 1000) ms = 1000;
+    // setTimeout 上限约 24.8 天，这里最多 24h，安全
+    _moodMidnightTimer = setTimeout(function () {
+        refreshMoodAtMidnight();
+        _scheduleNextMidnight();
+    }, ms);
+}
+
+function startMoodMidnightTimer() {
+    _moodLastDay = _moodTodayKey();
+    _scheduleNextMidnight();
+    // 兜底：设备休眠 / 后台被挂起 / 系统时间调整时，按分钟轮询检测跨天
+    if (!_moodDayTicker) {
+        _moodDayTicker = setInterval(function () {
+            if (_moodTodayKey() !== _moodLastDay) {
+                refreshMoodAtMidnight();
+                _scheduleNextMidnight();
+            }
+        }, 60 * 1000);
+    }
+    // 回到前台立刻复核一次
+    try {
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && _moodTodayKey() !== _moodLastDay) {
+                refreshMoodAtMidnight();
+                _scheduleNextMidnight();
+            }
+        });
+    } catch (e) {}
+}
+
 async function initMoodData() {
     const savedMoods = await localforage.getItem(getStorageKey('moodCalendar'));
     if (savedMoods) { moodData = savedMoods; }
@@ -241,30 +338,34 @@ async function initMoodData() {
     checkPartnerDailyMood();
     // 心晴手账异步加载完成后，刷新主页状态心情卡
     try { if (typeof window.renderHomePhoneCard === 'function') window.renderHomePhoneCard(); } catch (e) {}
+    // v16：启动「每天零点刷新」定时器
+    startMoodMidnightTimer();
 }
+
 function checkPartnerDailyMood() {
     const today = new Date();
     const dateStr = formatDateStr(today);
-    
+    const rnd = moodSeeded(dateStr);
+
     if (!moodData[dateStr]) {
         moodData[dateStr] = {};
     }
 
     if (!moodData[dateStr].partner && moodData[dateStr].partnerChecked === undefined) {
         moodData[dateStr].partnerChecked = true;
-        if (Math.random() < 0.20) {
+        if (rnd() < 0.20) {
             saveMoodData();
             return;
         }
-        const randomMood = getAllMoodOptions()[Math.floor(Math.random() * getAllMoodOptions().length)];
+        const randomMood = getAllMoodOptions()[Math.floor(rnd() * getAllMoodOptions().length)];
         moodData[dateStr].partner = randomMood.key;
         try {
             const cReplies = (typeof customReplies !== 'undefined') ? customReplies : (window._customReplies || []);
             const sourcePool = [...cReplies];
             if (sourcePool.length > 0) {
-                const count = Math.floor(Math.random() * 3) + 1;
+                const count = Math.floor(rnd() * 3) + 1;
                 const chosen = [];
-                const shuffled = [...sourcePool].sort(() => Math.random() - 0.5);
+                const shuffled = [...sourcePool].sort(() => rnd() - 0.5);
                 for (let i = 0; i < Math.min(count, shuffled.length); i++) {
                     chosen.push(shuffled[i]);
                 }
@@ -1326,3 +1427,16 @@ function initMoodListeners() {
         });
     }
 }
+
+/* v16：零点刷新状态对外暴露（供设置说明与自动化验证读取） */
+window.refreshMoodAtMidnight = refreshMoodAtMidnight;
+window._moodMidnightInfo = function () {
+    return {
+        lastDay: _moodLastDay,
+        today: _moodTodayKey(),
+        hasMidnightTimer: !!_moodMidnightTimer,
+        hasDayTicker: !!_moodDayTicker,
+        seededByDevice: true
+    };
+};
+window._moodSeededProbe = moodSeeded;

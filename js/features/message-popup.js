@@ -1,7 +1,9 @@
 /**
  * message-popup.js - 全场景新消息弹窗（参考微信消息横幅）
  * · 所有聊天消息统一走 addMessage()，core.js 会把「对方消息」转交给 _onIncomingPartnerMessage
- * · v15：任何界面都弹出（主页 / 朋友圈全屏页 / 任意弹窗 / 聊天页前台）
+ * · v16：主页面（#home-page 显示 / window.isHomeOpen()）时不弹消息弹窗，
+ *        其它界面（聊天页、朋友圈全屏页、任意弹窗）仍然弹出；红点由 home.js 照常记录
+ * · v16：弹窗去掉叉号，仅保留「上滑划走 / 点击跳转 / 自动消失」三种关闭方式
  * · v15：页面切到后台（退出网址、切到手机其它页面）时立即发浏览器系统通知，
  *        同时入队，回到前台后依次补弹应用内横幅
  * · v15：横幅支持「上滑划走」手势（拖动跟随 + 阈值 dismiss + 回弹 + 防误触点击）
@@ -80,6 +82,16 @@
         } catch (e) { return false; }
     }
 
+    /* v16：是否处于主页面。优先用 home.js 暴露的状态，再用 DOM 实际显示兜底 */
+    function isHomeOpenNow() {
+        try { if (window.isHomeOpen && window.isHomeOpen()) return true; } catch (e) {}
+        try {
+            var hp = document.getElementById('home-page');
+            if (hp && getComputedStyle(hp).display !== 'none') return true;
+        } catch (e) {}
+        return false;
+    }
+
     // 聊天界面是否正在前台（保留给外部判断用，v15 起不再用于拦截弹窗）
     function isChatForeground() {
         if (document.hidden || document.visibilityState === 'hidden') return false;
@@ -151,6 +163,9 @@
         var host = document.body;
         if (!host) return null;
 
+        // v16：处于主页面时不弹出消息弹窗（红点仍会记录，回聊天页即可看到）
+        if (isHomeOpenNow()) return null;
+
         // 同屏最多 3 条，超出时移除最旧的一条（带迭代保护，杜绝意外死循环）
         var guard = 0;
         while (live.length >= STACK_LIMIT && guard++ < 12) dismiss(live[0]);
@@ -172,7 +187,6 @@
             '</div>' +
             '<div class="mpop-side">' +
                 '<span class="mpop-badge">1</span>' +
-                '<button class="mpop-close" type="button" title="关闭"><i class="fas fa-xmark"></i></button>' +
             '</div>' +
             '<span class="mpop-swipe-tip">上滑关闭</span>';
 
@@ -194,10 +208,7 @@
             goToChat();
         }
 
-        node.addEventListener('click', function (e) {
-            if (e.target.closest('.mpop-close')) { clearTimeout(timer); dismiss(node); return; }
-            activate();
-        });
+        node.addEventListener('click', function () { activate(); });
         node.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
         });
@@ -214,7 +225,6 @@
             return 0;
         }
         node.addEventListener('pointerdown', function (e) {
-            if (e.target.closest('.mpop-close')) return;
             dragging = true; moved = false; lastDy = 0;
             startY = pointY(e);
             clearTimeout(timer);
@@ -286,7 +296,8 @@
             if (pending.length > QUEUE_LIMIT) pending.shift();
             return;
         }
-        // v15：任何界面都弹出（不再判断聊天页是否前台）
+        // v16：主页面不弹（拦截放在 showPartnerMessagePopup 里，两个入口都覆盖），
+        // 聊天页 / 朋友圈全屏页 / 其它弹窗界面照常弹出
         showPartnerMessagePopup(info);
     };
 
@@ -312,6 +323,7 @@
 
     window.showPartnerMessagePopup = showPartnerMessagePopup;
     window.isChatForeground = isChatForeground;
+    window.isHomeOpenNow = isHomeOpenNow;
     window._flushPartnerMsgPopups = function () {
         var items = pending.splice(0);
         items.slice(-STACK_LIMIT).forEach(function (it) { showPartnerMessagePopup(it); });

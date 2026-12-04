@@ -376,36 +376,236 @@ function applyGlobalThemeCss(cssCode) {
     styleTag.textContent = cssCode;
 }
 
+/* ================================================================
+   v16：备份与恢复拆成四类 —— 全量备份 / 按角色备份 / 聊天记录备份 / 字卡库备份
+   · 导出：统一用 ChatBackup.buildBackupPayload({ inclAll:true }) 收集全量，
+     再按 kind 过滤（分类 needles 或角色前缀），并在 payload 里写 backupKind
+   · 恢复：按 backupKind 决定可勾选分类 + 角色前缀过滤，复用 applyBackupToStorage
+   ================================================================ */
+const BACKUP_CATEGORIES = [
+    {
+        id: 'chat',
+        label: '聊天记录 / 会话 / 红包 / 信件 / 消息统计（源数据）',
+        indexedDBNeedles: ['chatMessages', 'sessionList', 'chatSettings', 'showPartnerNameInChat', 'envelopeData', 'pending_envelope'],
+        localStorageNeedles: ['groupChatSettings']
+    },
+    {
+        id: 'replies',
+        label: '字卡库全部内容（含摸鱼管理 / 颜文字 / 分组）',
+        indexedDBNeedles: ['customReplies', 'customPokes', 'customStatuses', 'customMottos', 'customIntros', 'customEmojis', 'customKaomoji',
+                           'customReplyGroups', 'customPokeGroups', 'customStatusGroups',
+                           'slackingPlaces', 'slackingActs', 'slackingLog', 'slackingState', 'slackingPlaceGroups', 'slackingActGroups'],
+        localStorageNeedles: ['disabledReplyItems', 'pokeSym_my', 'pokeSym_partner', 'pokeSym_my_custom', 'pokeSym_partner_custom']
+    },
+    {
+        id: 'stickers',
+        label: '表情库（贴纸）',
+        indexedDBNeedles: ['stickerLibrary', 'myStickerLibrary'],
+        localStorageNeedles: ['disabledStickerItems']
+    },
+    {
+        id: 'ann',
+        label: '重要日 / 纪念日',
+        indexedDBNeedles: ['anniversaries'],
+        localStorageNeedles: []
+    },
+    {
+        id: 'mood',
+        label: '心晴手账',
+        indexedDBNeedles: ['moodCalendar', 'customMoodOptions', 'moodTrash'],
+        localStorageNeedles: []
+    },
+    {
+        id: 'themes',
+        label: '主题 / 外观 / 头像 / 图库',
+        indexedDBNeedles: ['customThemes', 'themeSchemes', 'backgroundGallery', 'chatBackground', 'partnerAvatar', 'myAvatar', 'partnerPersonas', 'playerCover', 'callBgImageData'],
+        localStorageNeedles: []
+    },
+    {
+        id: 'dg',
+        label: '每日公告 / 运势占卜 / 天气',
+        indexedDBNeedles: ['weekly_fortune', 'daily_fortune_3'],
+        localStorageNeedles: ['dg_custom_data', 'dg_status_pool', 'diviHistory_v1', '_dgUserSalt'],
+        localStoragePrefixes: ['customWeather_']
+    },
+    {
+        id: 'moments',
+        label: '朋友圈动态记录 / 背景图',
+        indexedDBNeedles: ['moments', 'momentsBgImage'],
+        localStorageNeedles: []
+    },
+    {
+        id: 'life',
+        label: 'TA 的生活 / TA 的手机 / 主页拍立得',
+        indexedDBNeedles: ['partnerLifeCustom'],
+        localStorageNeedles: ['homePhotoFrames', 'homeSignatures', 'homeMyStatus', 'CHAT_APP_V3_chatUnread', 'partnerLifeCustom_v1']
+    },
+    {
+        id: 'period',
+        label: '经期记录 / 经期提醒',
+        indexedDBNeedles: ['period'],
+        localStoragePrefixes: ['period_remind_']
+    },
+    {
+        id: 'notes',
+        label: '日记本 / 备忘录 / 询问抉择记录',
+        indexedDBNeedles: ['diary', 'memo', 'decisionHistory'],
+        localStorageNeedles: []
+    },
+    {
+        id: 'allmodules',
+        label: '以上未覆盖的全部其它数据（通话 / 歌单 / 群聊 / 设置等）',
+        catchAll: true,
+        indexedDBNeedles: [],
+        localStorageNeedles: []
+    }
+];
+
+const BACKUP_KINDS = {
+    full:    { label: '全量备份',     cats: null,                    profile: false, file: 'full' },
+    profile: { label: '按角色备份',   cats: null,                    profile: true,  file: 'role' },
+    chat:    { label: '聊天记录备份', cats: ['chat'],                profile: false, file: 'chat' },
+    cards:   { label: '字卡库备份',   cats: ['replies', 'stickers'], profile: false, file: 'cards' }
+};
+
+function backupAppPrefix() {
+    return (typeof APP_PREFIX !== 'undefined' && APP_PREFIX) ? APP_PREFIX : 'CHAT_APP_V3_';
+}
+function currentProfileId() {
+    try {
+        return String(window.__currentProfileId ||
+            localStorage.getItem(backupAppPrefix() + 'currentProfile') || 'default');
+    } catch (e) { return 'default'; }
+}
+function listBackupProfiles() {
+    const list = [{ id: 'default', name: '默认对象' }];
+    try {
+        const arr = JSON.parse(localStorage.getItem(backupAppPrefix() + 'profiles') || '[]');
+        if (Array.isArray(arr)) arr.forEach(function (p) {
+            if (p && p.id) list.push({ id: String(p.id), name: String(p.name || p.id) });
+        });
+    } catch (e) {}
+    return list;
+}
+
+/* 按角色过滤键：
+   · 无 APP_PREFIX 前缀的键（字卡 / 天气 / 摸鱼等）属于全局共享数据，一律保留
+   · 带 P{profileId}_ 前缀的键只属于该角色
+   · 带前缀但无角色段的键属于默认角色
+   · 档案列表 / 当前档案 / 会话清单等全局键总是保留 */
+function makeProfileKeyFilter(profileId) {
+    const pfx = backupAppPrefix();
+    const esc = pfx.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const anyProfileRe = new RegExp('^' + esc + 'P[^_]+_');
+    const targetPrefix = pfx + (profileId && profileId !== 'default' ? 'P' + profileId + '_' : '');
+    const isDefault = !profileId || profileId === 'default';
+    const globals = [pfx + 'profiles', pfx + 'currentProfile', pfx + 'sessionList',
+                     pfx + 'lastSessionId', pfx + 'customThemes', pfx + 'themeSchemes'];
+    return function (key) {
+        if (globals.indexOf(key) !== -1) return true;
+        if (key.indexOf(pfx) !== 0) return true;
+        if (anyProfileRe.test(key)) return !isDefault && key.indexOf(targetPrefix) === 0;
+        return isDefault;
+    };
+}
+
+/* 按角色备份：先选对象再导出 */
+function pickProfileId() {
+    return new Promise(function (resolve) {
+        const profiles = listBackupProfiles();
+        const cur = currentProfileId();
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:999998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;';
+        overlay.innerHTML =
+            '<div style="width:100%;max-width:360px;background:var(--secondary-bg);border-radius:20px;padding:16px 18px;box-shadow:0 16px 50px rgba(0,0,0,.28);">' +
+              '<div style="font-size:15px;font-weight:800;color:var(--text-primary);margin-bottom:6px;">按角色备份 · 选择对象</div>' +
+              '<div style="font-size:11px;color:var(--text-secondary);margin-bottom:12px;line-height:1.5;">仅导出所选对象档案下的全部数据，并包含档案定义本身。</div>' +
+              '<div style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;">' +
+                profiles.map(function (p) {
+                    return '<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--border-color);border-radius:14px;background:var(--primary-bg);cursor:pointer;">' +
+                        '<input type="radio" name="bk-profile" value="' + String(p.id).replace(/"/g, '&quot;') + '"' + (p.id === cur ? ' checked' : '') + ' style="accent-color:var(--accent-color);">' +
+                        '<span style="font-size:13px;font-weight:700;color:var(--text-primary);">' + String(p.name).replace(/</g, '&lt;') + '</span></label>';
+                }).join('') +
+              '</div>' +
+              '<div style="display:flex;gap:10px;margin-top:14px;">' +
+                '<button id="bk-profile-cancel" class="modal-btn modal-btn-secondary" style="flex:1;padding:10px 0;">取消</button>' +
+                '<button id="bk-profile-ok" class="modal-btn modal-btn-primary" style="flex:1;padding:10px 0;">开始导出</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+        function done(v) { try { overlay.remove(); } catch (e) {} resolve(v); }
+        overlay.addEventListener('click', function (e) { if (e.target === overlay) done(null); });
+        const c = overlay.querySelector('#bk-profile-cancel');
+        const o = overlay.querySelector('#bk-profile-ok');
+        if (c) c.onclick = function () { done(null); };
+        if (o) o.onclick = function () {
+            const r = overlay.querySelector('input[name="bk-profile"]:checked');
+            done(r ? r.value : cur);
+        };
+    });
+}
+
+async function exportBackupKind(kind, profileId) {
+    kind = BACKUP_KINDS[kind] ? kind : 'full';
+    const info = BACKUP_KINDS[kind];
+    if (kind === 'profile' && !profileId) {
+        profileId = await pickProfileId();
+        if (!profileId) return null;
+    }
+    if (typeof ChatBackup === 'undefined' || !ChatBackup.buildBackupPayload || !ChatBackup.serializeBackupV4) {
+        if (typeof showNotification === 'function') showNotification('备份模块或函数未加载，请刷新页面', 'error');
+        return null;
+    }
+    const payload = await ChatBackup.buildBackupPayload({
+        inclMsgs: true, inclSet: true, inclCustom: true, inclAnn: true,
+        inclThemes: true, inclDg: true, inclStickers: true,
+        // 四类备份底层都是「全量收集 + 按需过滤」
+        inclAll: true
+    });
+    if (kind === 'profile') {
+        const pf = makeProfileKeyFilter(profileId);
+        payload.localforage = ChatBackup.filterByKey(payload.localforage, pf);
+        payload.localStorage = ChatBackup.filterByKey(payload.localStorage, pf);
+        payload.profileId = profileId;
+    } else if (info.cats) {
+        payload.localforage = ChatBackup.filterLfByCategories(payload.localforage, info.cats, BACKUP_CATEGORIES);
+        payload.localStorage = ChatBackup.filterLsByCategories(payload.localStorage, info.cats, BACKUP_CATEGORIES);
+    }
+    payload.backupKind = kind;
+    payload.modules = payload.modules || {};
+    payload.modules.backupKind = kind;
+    const fileName = `chatapp-${info.file}-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([ChatBackup.serializeBackupV4(payload)], { type: 'application/json;charset=utf-8' });
+    downloadFileFallback(blob, fileName);
+    if (typeof showNotification === 'function') showNotification(info.label + '已导出', 'success');
+    return {
+        kind: kind,
+        file: fileName,
+        profileId: profileId || null,
+        lfKeys: Object.keys(payload.localforage).length,
+        lsKeys: Object.keys(payload.localStorage).length
+    };
+}
+
 async function exportAllData() {
     try {
-        if (typeof ChatBackup !== 'undefined' && ChatBackup.buildBackupPayload && ChatBackup.serializeBackupV4) {
-            const payload = await ChatBackup.buildBackupPayload({
-                inclMsgs: true,
-                inclSet: true,
-                inclCustom: true,
-                inclAnn: true,
-                inclThemes: true,
-                inclDg: true,
-                inclStickers: true,
-                // v15：全量备份不做任何模块排除，连公告背景图也一并打包
-                inclAll: true
-            });
-            const jsonString = ChatBackup.serializeBackupV4(payload);
-            const dateStr = new Date().toISOString().slice(0, 10);
-            const fileName = `chatapp-backup-${dateStr}.json`;
-            const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
-            downloadFileFallback(blob, fileName);
-            if (typeof showNotification === 'function') showNotification('已导出 JSON 备份', 'success');
-        } else {
-            showNotification('备份模块或函数未加载，请刷新页面', 'error');
-        }
+        return await exportBackupKind('full');
     } catch (e) {
         console.error('全量导出失败:', e);
-        showNotification('全量导出失败，请重试', 'error');
+        if (typeof showNotification === 'function') showNotification('全量导出失败，请重试', 'error');
+        return null;
     }
 }
 
-async function importAllData(file) {
+window.BACKUP_CATEGORIES = BACKUP_CATEGORIES;
+window.BACKUP_KINDS = BACKUP_KINDS;
+window.makeProfileKeyFilter = makeProfileKeyFilter;
+window.listBackupProfiles = listBackupProfiles;
+window.pickProfileId = pickProfileId;
+window.exportBackupKind = exportBackupKind;
+window.currentProfileId = currentProfileId;
+
+async function importAllData(file, kind) {
     if (!file) return;
     if (file.size > 220 * 1024 * 1024) {
         showNotification('文件过大（>220MB），请确认是否为正确备份', 'error');
@@ -429,91 +629,21 @@ async function importAllData(file) {
             if (typeof importChatHistory === 'function') importChatHistory(file);
             return;
         }
-        if (!confirm('导入全量备份将按你的选择覆盖对应数据。\n\n头像/背景等如勾选导入会写入备份中的内容。\n\n确定继续吗？')) return;
+        // v16：按 kind / 文件内的 backupKind 决定恢复范围与可勾选分类
+        const fileKind = (data && data.backupKind && BACKUP_KINDS[data.backupKind]) ? data.backupKind : null;
+        const effKind = (kind && BACKUP_KINDS[kind]) ? kind : (fileKind || 'full');
+        const info = BACKUP_KINDS[effKind];
+        if (!confirm('即将恢复「' + info.label + '」，将按你的选择覆盖对应数据。\n\n确定继续吗？')) return;
 
-        /* v15：全量备份覆盖所有模块 —— 聊天、朋友圈、信件、摸鱼小记、字卡（含摸鱼管理）、
-           头像、主页拍立得、TA 的生活、TA 的手机、经期、运势占卜、重要日、日记本、
-           备忘录、询问抉择、消息统计（源数据 chatMessages）等 */
-        const categories = [
-            {
-                id: 'chat',
-                label: '聊天记录 / 会话 / 红包 / 信件 / 消息统计（源数据）',
-                indexedDBNeedles: ['chatMessages', 'sessionList', 'chatSettings', 'showPartnerNameInChat', 'envelopeData', 'pending_envelope'],
-                localStorageNeedles: ['groupChatSettings']
-            },
-            {
-                id: 'replies',
-                label: '字卡库全部内容（含摸鱼管理 / 颜文字 / 分组）',
-                indexedDBNeedles: ['customReplies', 'customPokes', 'customStatuses', 'customMottos', 'customIntros', 'customEmojis', 'customKaomoji',
-                                   'customReplyGroups', 'customPokeGroups', 'customStatusGroups',
-                                   'slackingPlaces', 'slackingActs', 'slackingLog', 'slackingState', 'slackingPlaceGroups', 'slackingActGroups'],
-                localStorageNeedles: ['disabledReplyItems', 'pokeSym_my', 'pokeSym_partner', 'pokeSym_my_custom', 'pokeSym_partner_custom']
-            },
-            {
-                id: 'stickers',
-                label: '表情库（贴纸）',
-                indexedDBNeedles: ['stickerLibrary', 'myStickerLibrary'],
-                localStorageNeedles: ['disabledStickerItems']
-            },
-            {
-                id: 'ann',
-                label: '重要日 / 纪念日',
-                indexedDBNeedles: ['anniversaries'],
-                localStorageNeedles: []
-            },
-            {
-                id: 'mood',
-                label: '心晴手账',
-                indexedDBNeedles: ['moodCalendar', 'customMoodOptions', 'moodTrash'],
-                localStorageNeedles: []
-            },
-            {
-                id: 'themes',
-                label: '主题 / 外观 / 头像 / 图库',
-                indexedDBNeedles: ['customThemes', 'themeSchemes', 'backgroundGallery', 'chatBackground', 'partnerAvatar', 'myAvatar', 'partnerPersonas', 'playerCover', 'callBgImageData'],
-                localStorageNeedles: []
-            },
-            {
-                id: 'dg',
-                label: '每日公告 / 运势占卜 / 天气',
-                indexedDBNeedles: ['weekly_fortune', 'daily_fortune_3'],
-                localStorageNeedles: ['dg_custom_data', 'dg_status_pool', 'diviHistory_v1', '_dgUserSalt'],
-                localStoragePrefixes: ['customWeather_']
-            },
-            {
-                id: 'moments',
-                label: '朋友圈动态记录 / 背景图',
-                indexedDBNeedles: ['moments', 'momentsBgImage'],
-                localStorageNeedles: []
-            },
-            {
-                id: 'life',
-                label: 'TA 的生活 / TA 的手机 / 主页拍立得',
-                indexedDBNeedles: ['partnerLifeCustom'],
-                localStorageNeedles: ['homePhotoFrames', 'homeSignatures', 'homeMyStatus', 'CHAT_APP_V3_chatUnread', 'partnerLifeCustom_v1']
-            },
-            {
-                id: 'period',
-                label: '经期记录 / 经期提醒',
-                indexedDBNeedles: ['period'],
-                localStoragePrefixes: ['period_remind_']
-            },
-            {
-                id: 'notes',
-                label: '日记本 / 备忘录 / 询问抉择记录',
-                indexedDBNeedles: ['diary', 'memo', 'decisionHistory'],
-                localStorageNeedles: []
-            },
-            {
-                id: 'allmodules',
-                label: '以上未覆盖的全部其它数据（通话 / 歌单 / 群聊 / 设置等）',
-                catchAll: true,
-                indexedDBNeedles: [],
-                localStorageNeedles: []
-            }
-        ];
+        /* v16：分类定义统一提到顶层 BACKUP_CATEGORIES，四类备份共用 */
+        const categories = BACKUP_CATEGORIES;
+        const catList = info.cats
+            ? categories.filter(c => info.cats.indexOf(c.id) !== -1)
+            : categories;
+        const profileId = (data && data.profileId) || currentProfileId();
+        const keyFilter = (effKind === 'profile') ? makeProfileKeyFilter(profileId) : null;
 
-        const pickSelected = () => new Promise((resolve) => {
+        const pickSelected = (list, title) => new Promise((resolve) => {
             const overlay = document.createElement('div');
             overlay.style.cssText = `
                 position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.6);
@@ -526,9 +656,9 @@ async function importAllData(file) {
                     padding:16px 18px env(safe-area-inset-bottom,0);
                 ">
                     <div style="width:36px;height:4px;border-radius:2px;background:var(--border-color);margin:0 auto 14px;"></div>
-                    <div style="font-size:16px;font-weight:800;color:var(--text-primary);margin-bottom:10px;">全量恢复：选择要导入的部分</div>
+                    <div style="font-size:16px;font-weight:800;color:var(--text-primary);margin-bottom:10px;">${title} · 选择要导入的部分</div>
                     <div style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;padding-right:6px;">
-                        ${categories.map(c => {
+                        ${list.map(c => {
                             return `
                                 <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px;border:1.5px solid var(--border-color);border-radius:16px;background:var(--primary-bg);">
                                     <span style="font-size:13px;font-weight:700;color:var(--text-primary);">${c.label}</span>
@@ -557,14 +687,15 @@ async function importAllData(file) {
             };
         });
 
-        const selectedCats = await pickSelected();
+        const selectedCats = await pickSelected(catList, info.label);
         if (!selectedCats || selectedCats.length === 0) return;
 
-        showNotification('正在恢复数据…', 'info', 3000);
+        showNotification('正在恢复' + info.label + '…', 'info', 3000);
         await ChatBackup.applyBackupToStorage(data, {
             selective: true,
             selectedCategoryIds: selectedCats,
-            categories
+            categories: categories,
+            keyFilter: keyFilter
         });
 
         showNotification('恢复完成，即将刷新页面…', 'success', 2000);
@@ -575,6 +706,11 @@ async function importAllData(file) {
         showNotification('导入失败：' + msg, 'error', 5000);
     }
 }
+
+/* v16：显式暴露四类导入入口（供数据管理面板与验证脚本调用） */
+window.exportAllData = exportAllData;
+window.importAllData = importAllData;
+window.importBackupKind = function (file, kind) { return importAllData(file, kind); };
 
 /* 等待 SESSION_ID 初始化后再执行（模块在会话建立前启动时会用到） */
 window.__waitSession = function (fn, tries) {

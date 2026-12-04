@@ -614,9 +614,11 @@ function populateThemeSelector() {
                 try { applyCustomBubbleCss(scheme.customBubbleCss); } catch(e) {}
             }
             
+            // v16：聊天背景固定纯白 —— 载入旧主题方案时也忽略其中的背景图
             if (scheme.chatBackground) {
-                applyBackground(scheme.chatBackground);
-                safeSetItem(getStorageKey('chatBackground'), scheme.chatBackground);
+                try { document.documentElement.style.removeProperty('--chat-bg-image'); } catch (e) {}
+                try { document.body.classList.remove('with-background'); } catch (e) {}
+                try { safeRemoveItem(getStorageKey('chatBackground')); } catch (e) {}
             }
 
             updateUI();

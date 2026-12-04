@@ -13873,10 +13873,8 @@
             background: #fa5151; color: #ffffff;
             font-size: 10px; font-weight: 700;
         }
-        .mpop-close {
-            border: none; background: transparent; cursor: pointer;
-            color: #9aa1b5; font-size: 12px; padding: 0 2px;
-        }
+        /* v16：消息弹窗去掉叉号，仅保留上滑划走 / 点击跳转 / 自动消失 */
+        .mpop-close { display: none !important; }
         @media (max-width: 360px) {
             .mpop-banner { gap: 9px; padding: 9px 10px; }
             .mpop-av { width: 38px; height: 38px; }
@@ -14229,15 +14227,7 @@
         }
         .mpop-banner.mpop-dragging .mpop-swipe-tip { opacity: 1; }
 
-        /* ---------- 2. 聊天输入栏「收起键盘」按钮 ---------- */
-        .hide-keyboard-btn {
-            display: inline-flex !important;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-secondary) !important;
-            font-size: 13px !important;
-        }
-        .hide-keyboard-btn:active { transform: scale(0.9); }
+        /* v16：已移除聊天输入栏的「收起键盘」按钮，改用手机键盘自带收起键 */
 
         /* ---------- 3. 字卡库「导出内容」文字按钮 ---------- */
         .toolbar-text-btn {
@@ -14296,4 +14286,68 @@
             color: #ffffff !important;
             border: 2px solid #c2547c !important;
         }
+
+        /* ================================================================
+           v16 样式：聊天纯白背景 / 消息弹窗去叉号 / 四类备份 / TA 的生活
+           放在文件末尾，统一用 !important 覆盖历史层叠规则与各 media
+           ================================================================ */
+
+        /* ---------- 1. 聊天背景：固定默认纯白，不再应用任何上传/内置图片 ---------- */
+        html:not([data-theme="dark"]) body::before {
+            background: #ffffff !important;
+            background-image: none !important;
+        }
+        html:not([data-theme="dark"]) .main-chat-area,
+        html:not([data-theme="dark"]) .chat-container {
+            background-color: #ffffff !important;
+            background-image: none !important;
+        }
+        /* 历史 with-background 半透明态兜底：正常不会再添加该 class */
+        body.with-background .header,
+        body.with-background .input-area-wrapper,
+        body.with-background .batch-preview {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        body.with-background .message-meta { text-shadow: none !important; }
+        .chat-bg-plain-preview {
+            height: 74px;
+            border-radius: 14px;
+            border: 1px solid #e6e7ee;
+            background: #ffffff !important;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.02);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .chat-bg-plain-preview::after {
+            content: "默认纯白";
+            font-size: 11px;
+            letter-spacing: 1px;
+            color: #b9bcc9;
+        }
+
+        /* ---------- 2. 消息弹窗：无叉号后侧栏只留未读角标 ---------- */
+        #hide-keyboard-btn, .hide-keyboard-btn { display: none !important; }
+        .mpop-close { display: none !important; }
+        .mpop-side { justify-content: center !important; }
+
+        /* ---------- 3. 备份与恢复：四类磁贴（2x2） ---------- */
+        .dm-tile-icon.violet-tile { background: rgba(157, 111, 212, 0.14) !important; color: #9d6fd4 !important; }
+        .dm-tile-icon.amber-tile  { background: rgba(230, 162, 60, 0.15) !important; color: #d99028 !important; }
+
+        /* ---------- 4. TA 的生活：每日主题标签 / 随机小插曲 ---------- */
+        .life-theme-tag {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #8a6bb1;
+            background: rgba(165, 134, 214, 0.14);
+            vertical-align: middle;
+        }
+        .life-event.life-extra .life-place { color: #b07aa8 !important; }
+        .life-event.life-extra .life-dot { background: #d7a7d0 !important; }
 

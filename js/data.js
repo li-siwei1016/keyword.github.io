@@ -34,14 +34,24 @@
 
         +   '<div class="dm-section-label"><i class="fas fa-cloud-upload-alt"></i> 备份与恢复</div>'
         +   '<div class="dm-grid">'
-        +     '<div class="dm-tile" id="dm-tile-full-backup">'
+        +     '<div class="dm-tile" id="dm-tile-full-backup" data-bk-tile="dm-drawer-full">'
         +       '<div class="dm-tile-icon blue"><i class="fas fa-layer-group"></i></div>'
         +       '<div class="dm-tile-info"><div class="dm-tile-title">全量备份</div><div class="dm-tile-desc">所有设置与数据</div></div>'
         +       '<i class="fas fa-chevron-right dm-tile-arrow"></i>'
         +     '</div>'
-        +     '<div class="dm-tile" id="dm-tile-chat-backup">'
+        +     '<div class="dm-tile" id="dm-tile-role-backup" data-bk-tile="dm-drawer-role">'
+        +       '<div class="dm-tile-icon violet-tile"><i class="fas fa-user-group"></i></div>'
+        +       '<div class="dm-tile-info"><div class="dm-tile-title">按角色备份</div><div class="dm-tile-desc">按对象档案单独备份</div></div>'
+        +       '<i class="fas fa-chevron-right dm-tile-arrow"></i>'
+        +     '</div>'
+        +     '<div class="dm-tile" id="dm-tile-chat-backup" data-bk-tile="dm-drawer-chat">'
         +       '<div class="dm-tile-icon teal"><i class="fas fa-comments"></i></div>'
-        +       '<div class="dm-tile-info"><div class="dm-tile-title">聊天记录</div><div class="dm-tile-desc">消息内容单独备份</div></div>'
+        +       '<div class="dm-tile-info"><div class="dm-tile-title">聊天记录备份</div><div class="dm-tile-desc">仅消息与会话数据</div></div>'
+        +       '<i class="fas fa-chevron-right dm-tile-arrow"></i>'
+        +     '</div>'
+        +     '<div class="dm-tile" id="dm-tile-cards-backup" data-bk-tile="dm-drawer-cards">'
+        +       '<div class="dm-tile-icon amber-tile"><i class="fas fa-note-sticky"></i></div>'
+        +       '<div class="dm-tile-info"><div class="dm-tile-title">字卡库备份</div><div class="dm-tile-desc">字卡 / 表情 / 摸鱼</div></div>'
         +       '<i class="fas fa-chevron-right dm-tile-arrow"></i>'
         +     '</div>'
         +   '</div>'
@@ -93,85 +103,68 @@
         + '</div>'
         ;
 
-    var DRAWER_FULL_HTML =
-        '<div class="dm-action-drawer" id="dm-drawer-full">'
-        +   '<div class="dm-drawer-backdrop" id="dm-drawer-full-backdrop"></div>'
+    /* v16：四类备份共用一个抽屉模板，导出/导入按钮用 data 属性统一绑定 */
+    function makeDrawer(id, title, subtitle, gradient) {
+        return '<div class="dm-action-drawer" id="' + id + '">'
+        +   '<div class="dm-drawer-backdrop"></div>'
         +   '<div class="dm-drawer-sheet">'
         +     '<div class="dm-drawer-handle"></div>'
         +     '<div class="dm-drawer-title">'
-        +       '<div class="dm-drawer-title-icon blue" style="background:linear-gradient(135deg,#4A90E2,#3576C8);color:#fff"><i class="fas fa-layer-group"></i></div>'
-        +       '<div><div class="dm-drawer-title-text">全量备份</div><div class="dm-drawer-subtitle">包含所有设置、外观、字卡等数据</div></div>'
+        +       '<div class="dm-drawer-title-icon blue" style="background:' + gradient + ';color:#fff"><i class="fas fa-cloud-arrow-down"></i></div>'
+        +       '<div><div class="dm-drawer-title-text">' + title + '</div><div class="dm-drawer-subtitle">' + subtitle + '</div></div>'
         +     '</div>'
         +     '<div class="dm-drawer-actions">'
-        +       '<button class="dm-drawer-action-btn primary" id="export-all-settings-real">'
+        +       '<button class="dm-drawer-action-btn primary" data-bk-export="1">'
         +         '<div class="dm-drawer-btn-icon"><i class="fas fa-download"></i></div>'
         +         '<div class="dm-drawer-btn-text"><div class="dm-drawer-btn-title">导出备份</div><div class="dm-drawer-btn-desc">将数据保存为文件</div></div>'
         +       '</button>'
-        +       '<button class="dm-drawer-action-btn" id="import-all-settings-real">'
+        +       '<button class="dm-drawer-action-btn" data-bk-import="1">'
         +         '<div class="dm-drawer-btn-icon"><i class="fas fa-upload"></i></div>'
         +         '<div class="dm-drawer-btn-text"><div class="dm-drawer-btn-title">从文件恢复</div><div class="dm-drawer-btn-desc">选择之前导出的备份文件</div></div>'
         +       '</button>'
         +     '</div>'
-        +     '<button class="dm-drawer-cancel" id="dm-drawer-full-cancel">取消</button>'
+        +     '<button class="dm-drawer-cancel">取消</button>'
         +   '</div>'
         + '</div>';
+    }
 
-    var DRAWER_CHAT_HTML =
-        '<div class="dm-action-drawer" id="dm-drawer-chat">'
-        +   '<div class="dm-drawer-backdrop" id="dm-drawer-chat-backdrop"></div>'
-        +   '<div class="dm-drawer-sheet">'
-        +     '<div class="dm-drawer-handle"></div>'
-        +     '<div class="dm-drawer-title">'
-        +       '<div class="dm-drawer-title-icon" style="background:linear-gradient(135deg,#3BC8A4,#20A882);color:#fff"><i class="fas fa-comments"></i></div>'
-        +       '<div><div class="dm-drawer-title-text">聊天记录</div><div class="dm-drawer-subtitle">仅包含消息内容</div></div>'
-        +     '</div>'
-        +     '<div class="dm-drawer-actions">'
-        +       '<button class="dm-drawer-action-btn primary" id="export-chat-btn-real" style="background:linear-gradient(135deg,#3BC8A4,#20A882);border-color:#3BC8A4">'
-        +         '<div class="dm-drawer-btn-icon"><i class="fas fa-download"></i></div>'
-        +         '<div class="dm-drawer-btn-text"><div class="dm-drawer-btn-title">导出聊天</div><div class="dm-drawer-btn-desc">将消息记录保存为文件</div></div>'
-        +       '</button>'
-        +       '<button class="dm-drawer-action-btn" id="import-chat-btn-real">'
-        +         '<div class="dm-drawer-btn-icon"><i class="fas fa-upload"></i></div>'
-        +         '<div class="dm-drawer-btn-text"><div class="dm-drawer-btn-title">导入聊天</div><div class="dm-drawer-btn-desc">从文件恢复历史消息</div></div>'
-        +       '</button>'
-        +     '</div>'
-        +     '<button class="dm-drawer-cancel" id="dm-drawer-chat-cancel">取消</button>'
-        +   '</div>'
-        + '</div>';
+    var DRAWER_MAP = {
+        'dm-drawer-full':  makeDrawer('dm-drawer-full',  '全量备份',     '包含所有设置、外观、字卡等数据',       'linear-gradient(135deg,#4A90E2,#3576C8)'),
+        'dm-drawer-role':  makeDrawer('dm-drawer-role',  '按角色备份',   '先选择对象，再导出该档案下的全部数据', 'linear-gradient(135deg,#9D6FD4,#7B4FB5)'),
+        'dm-drawer-chat':  makeDrawer('dm-drawer-chat',  '聊天记录备份', '仅包含消息内容与会话数据',             'linear-gradient(135deg,#3BC8A4,#20A882)'),
+        'dm-drawer-cards': makeDrawer('dm-drawer-cards', '字卡库备份',   '字卡 / 表情 / 颜文字 / 摸鱼管理',      'linear-gradient(135deg,#E6A23C,#D3861F)')
+    };
 
     function isCorrect(mc) {
-        return mc.querySelector('.dm-topbar') !== null
+        return mc.dataset.dm6Built === 'v16'
+            && mc.querySelector('.dm-topbar') !== null
             && mc.querySelector('.dm-storage-card') !== null
+            && mc.querySelectorAll('[data-bk-tile]').length === 4
             && mc.querySelector('.dm6') === null
             && mc.querySelector('.dm6-tabs') === null;
     }
 
     function ensureDrawersOnBody() {
-        var DRAWER_IDS = ['dm-drawer-full', 'dm-drawer-chat'];
-        DRAWER_IDS.forEach(function(id) {
+        Object.keys(DRAWER_MAP).forEach(function (id) {
             var existing = document.getElementById(id);
             if (existing && existing.parentElement === document.body) return;
-            if (existing) {
-                document.body.appendChild(existing);
-                return;
-            }
+            if (existing) { document.body.appendChild(existing); return; }
             var dummy = document.createElement('div');
-            if (id === 'dm-drawer-full') dummy.innerHTML = DRAWER_FULL_HTML;
-            else dummy.innerHTML = DRAWER_CHAT_HTML;
+            dummy.innerHTML = DRAWER_MAP[id];
             document.body.appendChild(dummy.firstElementChild);
         });
     }
 
     function writeHTML(mc) {
         mc.innerHTML = INNER_HTML;
-        mc.dataset.dm6Built = 'v9'; 
+        mc.dataset.dm6Built = 'v16'; 
         ensureDrawersOnBody();
         bindAll(mc);
     }
 
     function ensureHTML(mc) {
         if (!mc) return;
-        mc.dataset.dm6Built = 'v9'; 
+        mc.dataset.dm6Built = 'v16'; 
         if (!isCorrect(mc)) writeHTML(mc);
         else ensureDrawersOnBody(); 
     }
@@ -275,59 +268,50 @@
             if (settingsModal && typeof showModal === 'function') showModal(settingsModal);
         });
 
-        var tileFullBackup = mc.querySelector('#dm-tile-full-backup');
-        if (tileFullBackup) tileFullBackup.addEventListener('click', function () { openDrawer('dm-drawer-full'); });
+        /* v16：四类备份 —— 磁贴打开对应抽屉，抽屉按钮统一绑定导出/恢复 */
+        Array.prototype.forEach.call(mc.querySelectorAll('[data-bk-tile]'), function (tile) {
+            if (tile.dataset.bkBound === '1') return;
+            tile.dataset.bkBound = '1';
+            tile.addEventListener('click', function () { openDrawer(tile.dataset.bkTile); });
+        });
 
-        var tileChatBackup = mc.querySelector('#dm-tile-chat-backup');
-        if (tileChatBackup) tileChatBackup.addEventListener('click', function () { openDrawer('dm-drawer-chat'); });
-
-        var fullDrawer = document.getElementById('dm-drawer-full');
-        if (fullDrawer) {
-            var backdrop1 = fullDrawer.querySelector('#dm-drawer-full-backdrop');
-            if (backdrop1) backdrop1.addEventListener('click', function () { closeDrawer('dm-drawer-full'); });
-            var cancelBtn1 = fullDrawer.querySelector('#dm-drawer-full-cancel');
-            if (cancelBtn1) cancelBtn1.addEventListener('click', function () { closeDrawer('dm-drawer-full'); });
-            var exportAllReal = fullDrawer.querySelector('#export-all-settings-real');
-            if (exportAllReal) exportAllReal.addEventListener('click', function () {
-                closeDrawer('dm-drawer-full');
-                if (typeof exportAllData === 'function') exportAllData();
+        var BK_EXPORTERS = {
+            'dm-drawer-full':  function () { return exportBackupKind('full'); },
+            'dm-drawer-role':  function () { return exportBackupKind('profile'); },
+            'dm-drawer-chat':  function () { return exportBackupKind('chat'); },
+            'dm-drawer-cards': function () { return exportBackupKind('cards'); }
+        };
+        var BK_KINDS = {
+            'dm-drawer-full': 'full', 'dm-drawer-role': 'profile',
+            'dm-drawer-chat': 'chat', 'dm-drawer-cards': 'cards'
+        };
+        Object.keys(DRAWER_MAP).forEach(function (id) {
+            var d = document.getElementById(id);
+            if (!d || d.dataset.bkBound === '1') return;
+            d.dataset.bkBound = '1';
+            var backdrop = d.querySelector('.dm-drawer-backdrop');
+            var cancel = d.querySelector('.dm-drawer-cancel');
+            if (backdrop) backdrop.addEventListener('click', function () { closeDrawer(id); });
+            if (cancel) cancel.addEventListener('click', function () { closeDrawer(id); });
+            var ex = d.querySelector('[data-bk-export]');
+            if (ex) ex.addEventListener('click', function () {
+                closeDrawer(id);
+                var fn = BK_EXPORTERS[id];
+                if (fn) fn();
+                else if (typeof exportAllData === 'function') exportAllData();
             });
-            var importAllReal = fullDrawer.querySelector('#import-all-settings-real');
-            if (importAllReal) importAllReal.addEventListener('click', function () {
-                closeDrawer('dm-drawer-full');
+            var im = d.querySelector('[data-bk-import]');
+            if (im) im.addEventListener('click', function () {
+                closeDrawer(id);
                 var inp = document.createElement('input');
                 inp.type = 'file'; inp.accept = '.json,.zip,application/json,application/zip';
                 inp.onchange = function (e) {
                     var f = e.target.files && e.target.files[0];
-                    if (f && typeof importAllData === 'function') importAllData(f);
+                    if (f && typeof importAllData === 'function') importAllData(f, BK_KINDS[id] || 'full');
                 };
                 inp.click();
             });
-        }
-
-        var chatDrawer = document.getElementById('dm-drawer-chat');
-        if (chatDrawer) {
-            var backdrop2 = chatDrawer.querySelector('#dm-drawer-chat-backdrop');
-            if (backdrop2) backdrop2.addEventListener('click', function () { closeDrawer('dm-drawer-chat'); });
-            var cancelBtn2 = chatDrawer.querySelector('#dm-drawer-chat-cancel');
-            if (cancelBtn2) cancelBtn2.addEventListener('click', function () { closeDrawer('dm-drawer-chat'); });
-            var exportChatReal = chatDrawer.querySelector('#export-chat-btn-real');
-            if (exportChatReal) exportChatReal.addEventListener('click', function () {
-                closeDrawer('dm-drawer-chat');
-                if (typeof exportChatHistory === 'function') exportChatHistory();
-            });
-            var importChatReal = chatDrawer.querySelector('#import-chat-btn-real');
-            if (importChatReal) importChatReal.addEventListener('click', function () {
-                closeDrawer('dm-drawer-chat');
-                var inp = document.createElement('input');
-                inp.type = 'file'; inp.accept = '.json';
-                inp.onchange = function (e) {
-                    var f = e.target.files && e.target.files[0];
-                    if (f && typeof importChatHistory === 'function') importChatHistory(f);
-                };
-                inp.click();
-            });
-        }
+        });
 
         var clearChatBtn = mc.querySelector('#clear-chat-only');
         if (clearChatBtn) clearChatBtn.addEventListener('click', function () {
